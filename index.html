@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunt Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Client-side query builder for Defender XDR (KQL), Cortex XDR (XQL) and CrowdStrike Falcon (CQL).">
+<style>
+/* Layout: console desk. Left rail = inputs, right = query editor. Stacks to one column on phones. */
+:root{
+  --bg:#eef2f1; --surface:#ffffff; --sunk:#f5f8f7; --ink:#15201c; --muted:#5a6a64; --line:#d3ddd9;
+  --accent:#0b6e64; --accent-ink:#ffffff; --accent-soft:#dcefeb;
+  --warn:#9a5b00; --warn-soft:#fbf0dc; --info-soft:#e7eef8; --info:#2a5592;
+  --p-def:#2f6fdf; --p-cor:#d9621f; --p-cs:#cc3434;
+  --code-bg:#f7faf9; --code-ink:#1b2a25;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1312; --surface:#151c1a; --sunk:#111816; --ink:#e1e9e6; --muted:#8c9c96; --line:#26312e;
+  --accent:#3fc4aa; --accent-ink:#06211c; --accent-soft:#163631;
+  --warn:#f0b450; --warn-soft:#2e2412; --info-soft:#152238; --info:#8db4ef;
+  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b;
+  --code-bg:#0b100f; --code-ink:#d6e4df; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1312; --surface:#151c1a; --sunk:#111816; --ink:#e1e9e6; --muted:#8c9c96; --line:#26312e;
+  --accent:#3fc4aa; --accent-ink:#06211c; --accent-soft:#163631;
+  --warn:#f0b450; --warn-soft:#2e2412; --info-soft:#152238; --info:#8db4ef;
+  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b;
+  --code-bg:#0b100f; --code-ink:#d6e4df; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 32px}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
+h1{font-family:var(--f-display);font-weight:600;font-size:28px;letter-spacing:.01em;margin:0;line-height:1.1}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);margin:2px 0 0;font-size:13px}
+.plats{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.d-def{background:var(--p-def)}.d-cor{background:var(--p-cor)}.d-cs{background:var(--p-cs)}
+.grid{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
+.rail{display:flex;flex-direction:column}
+.block{padding:14px 16px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line)}
+.block:first-child{border-top:0}
+.eyebrow{font-family:var(--f-display);font-weight:600;font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0}
+label{display:block;font-size:12.5px;font-weight:500;margin-bottom:4px}
+.hint{font-size:11.5px;color:var(--muted);margin:3px 0 0}
+input[type=text],select,textarea{width:100%;font:inherit;font-size:13px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:7px 9px}
+textarea.small{font-family:var(--f-mono);font-size:12px;min-height:54px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ent{display:flex;flex-direction:column;gap:10px}
+.ent input{font-family:var(--f-mono);font-size:12.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;gap:8px;align-items:center;font-size:12.5px}
+.check input{accent-color:var(--accent)}
+button{font:inherit;font-size:12.5px;font-weight:500;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:4px 6px}
+button.ghost:hover{color:var(--ink)}
+details>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";font-family:var(--f-mono);color:var(--muted)}
+details[open]>summary::after{content:"\2212"}
+details[open]>.dbody{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.scen-note{font-size:12px;color:var(--muted);margin:0}
+.mitre{font-family:var(--f-mono);font-size:11px;color:var(--accent);margin-left:6px}
+.pill{font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+/* output */
+.out{display:flex;flex-direction:column}
+.tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px 9px;color:var(--muted);white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .lang{font-family:var(--f-mono);font-size:11px;margin-left:6px;opacity:.75}
+.banner{margin:12px 16px 0;padding:8px 12px;border-radius:5px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.edwrap{padding:12px 16px 0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.edbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.edbar .meta{font-size:12px;color:var(--muted)}
+#editor{font-family:var(--f-mono);font-size:12.5px;line-height:1.6;background:var(--code-bg);color:var(--code-ink);min-height:300px;resize:vertical;white-space:pre;overflow:auto;tab-size:2;padding:12px 14px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px;font-size:12px;color:var(--muted)}
+.chip{font-family:var(--f-mono);font-size:11.5px;padding:3px 8px;border-radius:4px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.first{border-color:var(--accent)}
+kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--surface)}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-top:1px solid var(--line);margin-top:12px}
+@media (max-width:700px){.lower{grid-template-columns:minmax(0,1fr)}}
+.lower>div{padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.lower>div+div{border-left:1px solid var(--line)}
+@media (max-width:700px){.lower>div+div{border-left:0;border-top:1px solid var(--line)}}
+.tips{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.tips li{font-size:12.5px;padding:6px 10px;border-radius:5px;background:var(--info-soft);color:var(--ink)}
+.tips li.warn{background:var(--warn-soft)}
+.tips li b{font-weight:600;color:var(--info)}
+.tips li.warn b{color:var(--warn)}
+.tips code,.scen-note code,.hint code,.foot code{font-family:var(--f-mono);font-size:11.5px}
+.fields{display:flex;flex-wrap:wrap;gap:5px}
+.all{display:grid;gap:12px;padding:12px 16px 0}
+.allcard{border:1px solid var(--line);border-radius:6px;min-width:0;overflow:hidden}
+.allhead{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--sunk);border-bottom:1px solid var(--line);font-size:12.5px;font-weight:500}
+.allcard pre{margin:0;padding:10px 12px;font-family:var(--f-mono);font-size:12px;line-height:1.55;background:var(--code-bg);color:var(--code-ink);overflow-x:auto}
+.snips{display:flex;flex-direction:column;gap:6px}
+.snip{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12.5px}
+.snip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snip .pf{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);margin-left:6px}
+.empty{font-size:12px;color:var(--muted)}
+.toast{font-size:12px;color:var(--accent);min-height:1em}
+.foot{font-size:12px;color:var(--muted);max-width:80ch}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Hunt<span>Desk</span></h1>
+      <p class="sub">Type the entities, pick what you are looking for, copy the query.</p>
+    </div>
+    <div class="plats">
+      <span><i class="dot d-def"></i>Defender XDR · KQL</span>
+      <span><i class="dot d-cor"></i>Cortex XDR · XQL</span>
+      <span><i class="dot d-cs"></i>CrowdStrike NG-SIEM · CQL</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT RAIL -->
+    <aside class="panel rail">
+      <div class="block">
+        <p class="eyebrow">1 · What are you looking for</p>
+        <div>
+          <label for="scenario">Scenario</label>
+          <select id="scenario"></select>
+        </div>
+        <p class="scen-note" id="scen-note"></p>
+      </div>
+
+      <div class="block">
+        <div class="row" style="justify-content:space-between">
+          <p class="eyebrow">2 · Entities</p>
+          <span class="pill" id="example-pill">Example values</span>
+        </div>
+        <div class="ent" id="entities"></div>
+        <p class="hint">Separate several values with commas or new lines. <code>DOMAIN\</code> and <code>@domain</code> are stripped from usernames. Nothing you type is stored or sent anywhere.</p>
+        <div class="row">
+          <button id="btn-clear">Clear entities</button>
+          <button id="btn-example" class="ghost">Load example</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <details id="refine">
+          <summary><p class="eyebrow">3 · Refine (optional)</p></summary>
+          <div class="dbody">
+            <div>
+              <label for="groupby">Output</label>
+              <select id="groupby"></select>
+              <p class="hint">Grouping turns raw events into a count with first/last seen.</p>
+            </div>
+            <div class="check" id="failed-wrap"><input type="checkbox" id="failedonly"><label for="failedonly" style="margin:0">Failed logons only</label></div>
+            <div class="check"><input type="checkbox" id="exacthost"><label for="exacthost" style="margin:0">Exact match on hostname and username</label></div>
+            <div>
+              <label for="ex-host">Exclude hosts</label>
+              <textarea class="small" id="ex-host" placeholder="SCCM01, BACKUP-SRV"></textarea>
+            </div>
+            <div>
+              <label for="ex-user">Exclude users</label>
+              <textarea class="small" id="ex-user" placeholder="svc_backup, system"></textarea>
+            </div>
+            <div>
+              <label for="ex-proc">Exclude processes</label>
+              <textarea class="small" id="ex-proc" placeholder="ccmexec.exe, qualysagent.exe"></textarea>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="block">
+        <details id="envdet">
+          <summary><p class="eyebrow">Environment (saved in this browser)</p></summary>
+          <div class="dbody">
+            <div class="two">
+              <div>
+                <label for="env-lookback">Lookback</label>
+                <select id="env-lookback"><option>1h</option><option>4h</option><option selected>24h</option><option>3d</option><option>7d</option><option>14d</option><option>30d</option></select>
+              </div>
+              <div>
+                <label for="env-limit">Row limit</label>
+                <select id="env-limit"><option>100</option><option selected>500</option><option>1000</option><option>5000</option></select>
+              </div>
+            </div>
+            <div>
+              <label for="env-tcol">Defender time column</label>
+              <select id="env-tcol"><option value="Timestamp">Timestamp (Defender portal)</option><option value="TimeGenerated">TimeGenerated (Sentinel)</option></select>
+            </div>
+            <div class="two">
+              <div>
+                <label for="env-dataset">Cortex dataset</label>
+                <input type="text" id="env-dataset" value="xdr_data">
+              </div>
+              <div>
+                <label for="env-csos">CrowdStrike OS</label>
+                <select id="env-csos"><option value="Win">Windows</option><option value="Mac">macOS</option><option value="Lin">Linux</option><option value="">Any</option></select>
+              </div>
+            </div>
+            <div>
+              <label for="env-exhost">Always exclude hosts</label>
+              <textarea class="small" id="env-exhost" placeholder="Scanners, jump hosts"></textarea>
+            </div>
+            <div>
+              <label for="env-exuser">Always exclude users</label>
+              <textarea class="small" id="env-exuser" placeholder="Service accounts"></textarea>
+            </div>
+            <div>
+              <label for="env-exproc">Always exclude processes</label>
+              <textarea class="small" id="env-exproc" placeholder="RMM / backup / AV agents"></textarea>
+            </div>
+            <p class="hint">These apply to every query. Keep client names and tenant IDs out of shared copies of this page.</p>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <!-- OUTPUT -->
+    <section class="panel out">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="defender"><i class="dot d-def"></i>Defender<span class="lang">KQL</span></button>
+        <button class="tab" role="tab" data-tab="cortex"><i class="dot d-cor"></i>Cortex<span class="lang">XQL</span></button>
+        <button class="tab" role="tab" data-tab="cs"><i class="dot d-cs"></i>CrowdStrike<span class="lang">CQL</span></button>
+        <button class="tab" role="tab" data-tab="all">All three</button>
+      </div>
+
+      <div class="banner" id="banner" hidden>
+        <span>Inputs changed. Your hand edits are kept until you regenerate.</span>
+        <button id="btn-regen">Regenerate (discard edits)</button>
+      </div>
+
+      <div id="single">
+        <div class="edwrap">
+          <div class="edbar">
+            <span class="meta" id="edmeta">Editable. Changes stay until you regenerate.</span>
+            <div class="row">
+              <span class="toast" id="toast" aria-live="polite"></span>
+              <button id="btn-reset" class="ghost">Reset</button>
+              <button id="btn-copy" class="primary">Copy query</button>
+            </div>
+          </div>
+          <textarea id="editor" spellcheck="false" wrap="off" aria-label="Query editor"></textarea>
+          <div class="sugg" id="sugg"></div>
+        </div>
+        <div class="lower">
+          <div>
+            <p class="eyebrow">Writing suggestions</p>
+            <ul class="tips" id="tips"></ul>
+            <p class="eyebrow" style="margin-top:6px">Fields for this data source</p>
+            <div class="fields" id="fieldchips"></div>
+            <p class="hint">Click a field to insert it at the cursor.</p>
+          </div>
+          <div>
+            <p class="eyebrow">My snippets</p>
+            <div class="row">
+              <input type="text" id="snipname" placeholder="Name this query" style="flex:1;min-width:140px">
+              <button id="btn-save">Save</button>
+            </div>
+            <p class="hint">Use placeholders and they fill from the entity boxes when you load: <code>{{host}}</code> <code>{{user}}</code> <code>{{ip}}</code> <code>{{hash}}</code> <code>{{domain}}</code> <code>{{process}}</code> <code>{{lookback}}</code></p>
+            <div class="snips" id="snips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="allview" hidden>
+        <div class="all" id="allcards"></div>
+      </div>
+      <div style="height:16px"></div>
+    </section>
+  </div>
+
+  <p class="foot">Runs entirely in your browser: no backend, no analytics, no requests carrying what you type. Field names follow the public schemas (Defender Advanced Hunting, Cortex <code>xdr_data</code>, Falcon NG-SIEM). Test each template once per tenant before relying on it, since collection settings and licensing change what exists.</p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var store = {
+  get: function(k, d){ try { var v = localStorage.getItem("huntdesk." + k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set: function(k, v){ try { localStorage.setItem("huntdesk." + k, JSON.stringify(v)); } catch(e){} }
+};
+
+/* ---------- entity fields ---------- */
+var FIELDS = {
+  host:   {label:"Hostname", ph:"WS-FIN-042, SRV-DC01", mode:"contains"},
+  user:   {label:"Username", ph:"j.doe", mode:"contains"},
+  ip:     {label:"IP address", ph:"10.0.4.17, 185.220.101.4", mode:"ip"},
+  port:   {label:"Remote port", ph:"443, 3389", mode:"num"},
+  domain: {label:"Domain / URL contains", ph:"login-micros0ft.com", mode:"contains"},
+  hash:   {label:"File hash (MD5, SHA1 or SHA256)", ph:"e3b0c442...", mode:"hash"},
+  proc:   {label:"Process name", ph:"powershell.exe", mode:"exact"},
+  parent: {label:"Parent process", ph:"winword.exe", mode:"exact"},
+  cmd:    {label:"Command line contains", ph:"-enc, downloadstring", mode:"contains"},
+  file:   {label:"File name contains", ph:"invoice, .iso", mode:"contains"},
+  folder: {label:"Folder path contains", ph:"\\AppData\\Local\\Temp", mode:"contains"},
+  regkey: {label:"Registry key contains", ph:"CurrentVersion\\Run", mode:"contains"}
+};
+var FKEYS = Object.keys(FIELDS);
+
+/* ---------- data sources per platform ---------- */
+var SRC = {
+ defender: {
+  process: {base:["DeviceProcessEvents"],
+    f:{host:"DeviceName",user:"AccountName",proc:"FileName",parent:"InitiatingProcessFileName",cmd:"ProcessCommandLine",hash:{md5:"MD5",sha1:"SHA1",sha256:"SHA256"}},
+    proj:["TIME","DeviceName","AccountName","InitiatingProcessFileName","FileName","ProcessCommandLine","SHA256"],
+    extra:["InitiatingProcessCommandLine","InitiatingProcessParentFileName","ProcessId","InitiatingProcessId","FolderPath","DeviceId"]},
+  network: {base:["DeviceNetworkEvents"],
+    f:{host:"DeviceName",user:"InitiatingProcessAccountName",ip:"RemoteIP",port:"RemotePort",domain:"RemoteUrl",proc:"InitiatingProcessFileName",hash:{md5:"InitiatingProcessMD5",sha1:"InitiatingProcessSHA1",sha256:"InitiatingProcessSHA256"}},
+    proj:["TIME","DeviceName","InitiatingProcessAccountName","InitiatingProcessFileName","ActionType","RemoteIP","RemotePort","RemoteUrl"],
+    extra:["LocalIP","LocalPort","Protocol","InitiatingProcessCommandLine","RemoteIPType"]},
+  dns: {base:["DeviceNetworkEvents","| where isnotempty(RemoteUrl)"],
+    f:{host:"DeviceName",domain:"RemoteUrl"},
+    proj:["TIME","DeviceName","InitiatingProcessAccountName","InitiatingProcessFileName","RemoteUrl","RemoteIP","RemotePort"],
+    extra:["InitiatingProcessCommandLine"],
+    note:"// Raw DNS queries: DeviceEvents | where ActionType == \"DnsQueryResponse\""},
+  file: {base:["DeviceFileEvents"],
+    f:{host:"DeviceName",user:"InitiatingProcessAccountName",file:"FileName",folder:"FolderPath",proc:"InitiatingProcessFileName",hash:{md5:"MD5",sha1:"SHA1",sha256:"SHA256"}},
+    proj:["TIME","DeviceName","InitiatingProcessAccountName","ActionType","FileName","FolderPath","InitiatingProcessFileName","SHA256"],
+    extra:["FileOriginUrl","FileOriginIP","PreviousFileName","InitiatingProcessCommandLine"]},
+  logon: {base:["DeviceLogonEvents"], failed:"| where ActionType == \"LogonFailed\"",
+    f:{host:"DeviceName",user:"AccountName",ip:"RemoteIP"},
+    proj:["TIME","DeviceName","AccountDomain","AccountName","ActionType","LogonType","RemoteIP","FailureReason"],
+    extra:["RemoteDeviceName","IsLocalAdmin","Protocol"]},
+  registry: {base:["DeviceRegistryEvents"],
+    f:{host:"DeviceName",user:"InitiatingProcessAccountName",regkey:"RegistryKey",proc:"InitiatingProcessFileName"},
+    proj:["TIME","DeviceName","ActionType","RegistryKey","RegistryValueName","RegistryValueData","InitiatingProcessFileName"],
+    extra:["InitiatingProcessCommandLine","PreviousRegistryValueData"]}
+ },
+ cortex: {
+  process: {base:["| filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START"],
+    f:{host:"agent_hostname",user:"actor_effective_username",proc:"action_process_image_name",parent:"actor_process_image_name",cmd:"action_process_image_command_line",hash:{md5:"action_process_image_md5",sha256:"action_process_image_sha256"}},
+    proj:["_time","agent_hostname","actor_effective_username","actor_process_image_name","action_process_image_name","action_process_image_command_line","action_process_image_sha256"],
+    extra:["actor_process_command_line","causality_actor_process_image_name","causality_actor_process_command_line","action_process_image_path","agent_id"]},
+  network: {base:["| filter event_type = ENUM.NETWORK"],
+    f:{host:"agent_hostname",user:"actor_effective_username",ip:"action_remote_ip",port:"action_remote_port",domain:"action_external_hostname",proc:"actor_process_image_name",hash:{md5:"actor_process_image_md5",sha256:"actor_process_image_sha256"}},
+    proj:["_time","agent_hostname","actor_effective_username","actor_process_image_name","action_remote_ip","action_remote_port","action_external_hostname"],
+    extra:["action_local_ip","action_local_port","action_country","actor_process_command_line","causality_actor_process_image_name"]},
+  dns: {base:["| filter event_type = ENUM.NETWORK"],
+    f:{host:"agent_hostname",domain:"action_external_hostname"},
+    proj:["_time","agent_hostname","actor_process_image_name","action_external_hostname","action_remote_ip","action_remote_port"],
+    extra:["dns_query_name","actor_process_command_line"],
+    note:"// If your tenant collects DNS, dns_query_name holds the queried name"},
+  file: {base:["| filter event_type = ENUM.FILE"],
+    f:{host:"agent_hostname",user:"actor_effective_username",file:"action_file_name",folder:"action_file_path",proc:"actor_process_image_name",hash:{md5:"action_file_md5",sha256:"action_file_sha256"}},
+    proj:["_time","agent_hostname","actor_effective_username","event_sub_type","action_file_name","action_file_path","actor_process_image_name","action_file_sha256"],
+    extra:["action_file_extension","action_file_previous_file_name","actor_process_command_line"]},
+  logon: {base:["| filter event_type = ENUM.EVENT_LOG and action_evtlog_event_id in (4624, 4625)"],
+    failedBase:["| filter event_type = ENUM.EVENT_LOG and action_evtlog_event_id = 4625"],
+    f:{host:"agent_hostname",user:{f:"action_evtlog_message",mode:"contains"},ip:{f:"action_evtlog_message",mode:"contains"}},
+    proj:["_time","agent_hostname","action_evtlog_event_id","action_evtlog_message"],
+    extra:["action_evtlog_level","action_evtlog_source"],
+    note:"// Needs Windows Security event log collection on the agent"},
+  registry: {base:["| filter event_type = ENUM.REGISTRY"],
+    f:{host:"agent_hostname",user:"actor_effective_username",regkey:"action_registry_key_name",proc:"actor_process_image_name"},
+    proj:["_time","agent_hostname","event_sub_type","action_registry_key_name","action_registry_value_name","action_registry_data","actor_process_image_name"],
+    extra:["actor_process_command_line"]}
+ },
+ cs: {
+  process: {base:["#event_simpleName=ProcessRollup2"],
+    f:{host:"ComputerName",user:"UserName",proc:"FileName",parent:"ParentBaseFileName",cmd:"CommandLine",hash:{md5:"MD5HashData",sha1:"SHA1HashData",sha256:"SHA256HashData"}},
+    proj:["@timestamp","ComputerName","UserName","ParentBaseFileName","FileName","CommandLine","SHA256HashData"],
+    extra:["ImageFileName","GrandParentBaseFileName","TargetProcessId","ParentProcessId","aid"]},
+  network: {base:["#event_simpleName=NetworkConnectIP4"],
+    f:{host:"ComputerName",ip:"RemoteAddressIP4",port:"RemotePort"},
+    proj:["@timestamp","ComputerName","LocalAddressIP4","RemoteAddressIP4","RemotePort","ContextProcessId"],
+    extra:["LocalPort","Protocol","aid"],
+    note:"// Process and user are not on this event: match ContextProcessId to TargetProcessId in ProcessRollup2"},
+  dns: {base:["#event_simpleName=DnsRequest"],
+    f:{host:"ComputerName",domain:"DomainName"},
+    proj:["@timestamp","ComputerName","DomainName","ContextProcessId"],
+    extra:["RequestType","aid"]},
+  file: {base:["#event_simpleName=/Written$/"],
+    f:{host:"ComputerName",file:"TargetFileName",folder:"TargetFileName",hash:{md5:"MD5HashData",sha256:"SHA256HashData"}},
+    proj:["@timestamp","ComputerName","#event_simpleName","TargetFileName","SHA256HashData"],
+    extra:["ContextProcessId","aid"]},
+  logon: {base:["#event_simpleName=/^(UserLogon|UserLogonFailed2)$/"], failedBase:["#event_simpleName=UserLogonFailed2"],
+    f:{host:"ComputerName",user:"UserName",ip:"RemoteAddressIP4"},
+    proj:["@timestamp","ComputerName","#event_simpleName","UserName","LogonType","RemoteAddressIP4"],
+    extra:["LogonDomain","UserSid","aid"]},
+  registry: {base:["#event_simpleName=/^(AsepValueUpdate|RegGenericValueUpdate|RegSystemConfigValueUpdate)$/"],
+    f:{host:"ComputerName",regkey:"RegObjectName"},
+    proj:["@timestamp","ComputerName","#event_simpleName","RegObjectName","RegValueName","RegStringValue"],
+    extra:["ContextProcessId","aid"]}
+ }
+};
+
+/* ---------- scenarios ---------- */
+var PIVOTS = [
+ {id:"process", label:"Process activity", src:"process", fields:["host","user","proc","parent","cmd","hash"], note:"Process starts on a host or by a user. Fill any combination."},
+ {id:"network", label:"Network connections", src:"network", fields:["host","user","ip","port","proc","hash"], note:"Connections from endpoints. On CrowdStrike, process and user need a pivot on ContextProcessId."},
+ {id:"dns", label:"Domain / URL lookups", src:"dns", fields:["host","domain"], note:"Which hosts reached a domain or URL."},
+ {id:"file", label:"File activity", src:"file", fields:["host","user","file","folder","proc","hash"], note:"Files created, modified or written."},
+ {id:"logon", label:"Logons", src:"logon", fields:["host","user","ip"], logon:true, note:"Successful and failed logons. Tick Failed logons only under Refine for brute force."},
+ {id:"registry", label:"Registry changes", src:"registry", fields:["host","user","regkey","proc"], note:"Registry writes, e.g. Run keys."},
+ {id:"hashprev", label:"Hash prevalence: where has it run?", src:"process", fields:["hash","host"], group:"host", note:"Counts executions of a hash per host."},
+ {id:"userhosts", label:"Which hosts did this user log on to?", src:"logon", fields:["user","ip"], logon:true, group:"host", note:"Logon count per host for a user."},
+ {id:"iphosts", label:"Which hosts talked to this IP?", src:"network", fields:["ip","port"], group:"host", note:"Connection count per host for an IP."},
+ {id:"children", label:"Children of a process", src:"process", fields:["host","parent","user"], note:"What a parent process launched. Put the parent in Parent process."}
+];
+var PS = "^(powershell|pwsh)[.]exe$";
+var HUNTS = [
+ {n:"01",label:"Encoded PowerShell",mitre:"T1059.001",proc:PS,cmd:" -(e|ec|en|enc|enco|encod|encode|encoded|encodedcommand) ",note:"Decode the blob in CyberChef: From Base64, then Decode text UTF-16LE."},
+ {n:"02",label:"PowerShell download cradle",mitre:"T1105",proc:PS,cmd:"(downloadstring|downloadfile|downloaddata|net[.]webclient|invoke-webrequest|invoke-restmethod|iwr |irm |start-bitstransfer)"},
+ {n:"03",label:"Hidden / bypass PowerShell",mitre:"T1059.001",proc:PS,cmd:"(-w(indowstyle)? h(idden)?|-ep bypass|-exec(utionpolicy)? bypass|-nop )"},
+ {n:"04",label:"Office spawning shells",mitre:"T1566.001",parent:"^(winword|excel|powerpnt|outlook|onenote|msaccess|mspub)[.]exe$",proc:"^(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin)[.]exe$"},
+ {n:"05",label:"MSHTA abuse",mitre:"T1218.005",proc:"^mshta[.]exe$",cmd:"(http|javascript|vbscript)"},
+ {n:"06",label:"Rundll32 abuse",mitre:"T1218.011",proc:"^rundll32[.]exe$",cmd:"(javascript:|http|appdata|temp|programdata|users.public|,#[0-9])"},
+ {n:"08",label:"Certutil download / decode",mitre:"T1140",proc:"^certutil[.]exe$",cmd:"(urlcache|-decode|-decodehex|verifyctl|-f http)"},
+ {n:"13",label:"LSASS dumping",mitre:"T1003.001",cmd:"(comsvcs.*(minidump|#24)|procdump.*lsass|lsass.*[.]dmp|sqldumper.*lsass|createdump|out-minidump|nanodump|dumpert|rdrleakdiag|tttracer.*lsass)"},
+ {n:"14",label:"Mimikatz and credential tools",mitre:"T1003",cmd:"(sekurlsa|kerberos::|lsadump::|privilege::debug|logonpasswords|invoke-mimikatz|mimikatz|pypykatz|lazagne|safetykatz|sharpkatz|dcsync|secretsdump)"},
+ {n:"15",label:"SAM / SYSTEM hive export",mitre:"T1003.002",proc:"^reg[.]exe$",cmd:"save.*(hklm.sam|hklm.system|hklm.security)"},
+ {n:"16",label:"NTDS.dit / shadow copy access",mitre:"T1003.003",cmd:"(ntds[.]dit|ntdsutil.*(ifm|snapshot)|vssadmin.*create shadow)"},
+ {n:"21",label:"Recon command burst",mitre:"T1082",proc:"^(whoami|net|net1|nltest|ipconfig|systeminfo|quser|arp|route|netstat|tasklist)[.]exe$",group:"host",note:"Grouped per host. Many recon tools in a short window is the signal."},
+ {n:"22",label:"AD recon tools",mitre:"T1087.002",cmd:"(adfind|sharphound|bloodhound|get-adcomputer|get-aduser|dsquery|nltest.*(dclist|domain_trusts))"},
+ {n:"24",label:"Suspicious scheduled task",mitre:"T1053.005",proc:"^schtasks[.]exe$",cmd:"[/-]create"},
+ {n:"26",label:"Service creation",mitre:"T1543.003",proc:"^sc[.]exe$",cmd:"(create|config).*binpath"},
+ {n:"27",label:"Local user / admin add",mitre:"T1136.001",proc:"^(net|net1)[.]exe$",cmd:"(user .* /add|localgroup administrators .* /add)"},
+ {n:"30",label:"AV / EDR tampering",mitre:"T1562.001",cmd:"(set-mppreference.*(disable|exclusion)|add-mppreference.*exclusion|disablerealtimemonitoring|sc .*(stop|delete) .*(windefend|sense))"},
+ {n:"31",label:"Event log clearing",mitre:"T1070.001",cmd:"(wevtutil.* (cl|clear-log)|clear-eventlog|remove-eventlog)"},
+ {n:"32",label:"Shadow copy / backup delete",mitre:"T1490",cmd:"(vssadmin.*delete shadows|wmic.*shadowcopy.*delete|wbadmin.*delete (catalog|systemstatebackup)|bcdedit.*recoveryenabled.*no)"},
+ {n:"33",label:"Firewall off / portproxy",mitre:"T1562.004",cmd:"(netsh.*(advfirewall.*state off|firewall.*disable|portproxy add)|set-netfirewallprofile.*-enabled false)"},
+ {n:"36",label:"PsExec and clones",mitre:"T1569.002",proc:"^(psexec|psexec64|psexesvc|paexec|remcom|csexec)[.]exe$"},
+ {n:"37",label:"WMI / WinRM remote exec",mitre:"T1047",parent:"^(wmiprvse|wsmprovhost)[.]exe$",proc:"^(cmd|powershell|pwsh)[.]exe$"},
+ {n:"41",label:"RMM / remote access tools",mitre:"T1219",proc:"^(anydesk|teamviewer|rustdesk|meshagent|dwagent|tacticalrmm|screenconnect|atera|splashtop|simplehelp|remoteutilities|syncro|action1)",group:"host",note:"Grouped per host. Exclude your client's sanctioned RMM under Refine."},
+ {n:"42",label:"Tunneling (ngrok, cloudflared)",mitre:"T1572",cmd:"(ngrok|cloudflared|chisel|frpc|ligolo|plink.* -r )"},
+ {n:"47",label:"Exfil tools (rclone, MEGA)",mitre:"T1567.002",cmd:"(rclone|megacmd|mega-put|megasync)"},
+ {n:"48",label:"Cryptominer",mitre:"T1496",cmd:"(stratum[+]tcp|xmrig|--donate-level|nicehash|cryptonight|minerd)"}
+];
+HUNTS.forEach(function(h){ h.id = "h" + h.n; h.src = "process"; h.fields = ["host","user","proc","cmd"]; h.hunt = true; });
+var SCEN = {}; PIVOTS.concat(HUNTS).forEach(function(s){ SCEN[s.id] = s; });
+
+/* ---------- helpers ---------- */
+function qs(v){ return '"' + String(v).replace(/\\/g,"\\\\").replace(/"/g,'\\"') + '"'; }
+function rxe(v){ return String(v).replace(/[.*+?^${}()|[\]\\\/]/g,"\\$&"); }
+function csrx(r){ return r.replace(/\//g,"\\/"); }
+function normUser(v){ v = v.split("\\").pop(); if (v.indexOf("@") > 0) v = v.split("@")[0]; return v; }
+function splitVals(s){ return String(s||"").split(/[\n,;]+/).map(function(x){return x.trim();}).filter(Boolean); }
+function uniq(a){ var o=[]; a.forEach(function(x){ if(o.indexOf(x)<0) o.push(x); }); return o; }
+function hashType(h){ var l=h.length; return l===32?"md5":l===40?"sha1":"sha256"; }
+
+/* condition builders */
+var B = {
+ defender: function(f, mode, v){
+  if (mode==="contains") return "| where " + v.map(function(x){return f+" contains "+qs(x);}).join(" or ");
+  if (mode==="exact") return "| where " + f + " in~ (" + v.map(qs).join(", ") + ")";
+  if (mode==="num") return "| where " + f + " in (" + v.map(function(x){return parseInt(x,10)||0;}).join(", ") + ")";
+  return "| where " + f + " in (" + v.map(qs).join(", ") + ")";
+ },
+ cortex: function(f, mode, v){
+  if (mode==="contains") return "| filter " + v.map(function(x){return "lowercase("+f+") contains "+qs(x.toLowerCase());}).join(" or ");
+  if (mode==="exact") return "| filter lowercase(" + f + ") in (" + v.map(function(x){return qs(x.toLowerCase());}).join(", ") + ")";
+  if (mode==="num") return "| filter " + f + " in (" + v.map(function(x){return parseInt(x,10)||0;}).join(", ") + ")";
+  return "| filter " + f + " in (" + v.map(qs).join(", ") + ")";
+ },
+ cs: function(f, mode, v){
+  if (mode==="contains") return "| " + f + "=/(" + v.map(rxe).join("|") + ")/i";
+  if (mode==="exact") return "| in(field=\"" + f + "\", values=[" + v.map(qs).join(", ") + "], ignoreCase=true)";
+  return "| in(field=\"" + f + "\", values=[" + v.map(function(x){return qs(String(x));}).join(", ") + "])";
+ }
+};
+var EXC = {
+ defender: function(f, v){ return "| where not(" + f + " in~ (" + v.map(qs).join(", ") + "))"; },
+ cortex: function(f, v){ return "| filter lowercase(" + f + ") not in (" + v.map(function(x){return qs(x.toLowerCase());}).join(", ") + ")"; },
+ cs: function(f, v){ return "| !in(field=\"" + f + "\", values=[" + v.map(qs).join(", ") + "], ignoreCase=true)"; }
+};
+var RX = {
+ defender: function(f, r){ return "| where " + f + " matches regex @\"(?i)" + r + "\""; },
+ cortex: function(f, r){ return "| filter " + f + " ~= \"(?i)" + r + "\""; },
+ cs: function(f, r){ return "| " + f + "=/" + csrx(r) + "/i"; }
+};
+function hashCond(p, hmap, vals){
+  var byT = {md5:[],sha1:[],sha256:[]}; vals.forEach(function(h){ byT[hashType(h)].push(h.toLowerCase()); });
+  var parts = [], skipped = [];
+  Object.keys(byT).forEach(function(t){
+    if (!byT[t].length) return;
+    var f = hmap[t]; if (!f){ skipped.push(t.toUpperCase()); return; }
+    if (p==="defender") parts.push(f + " in~ (" + byT[t].map(qs).join(", ") + ")");
+    else if (p==="cortex") parts.push("lowercase(" + f + ") in (" + byT[t].map(qs).join(", ") + ")");
+    else parts.push(f + "=/^(" + byT[t].join("|") + ")$/i");
+  });
+  var out = [];
+  if (parts.length) out.push((p==="defender"?"| where ":p==="cortex"?"| filter ":"| ") + parts.join(" or "));
+  if (skipped.length) out.push("// " + skipped.join(", ") + " hashes are not on this event in " + PNAME[p]);
+  return out;
+}
+var PNAME = {defender:"Defender", cortex:"Cortex", cs:"CrowdStrike"};
+var LANG = {defender:"KQL", cortex:"XQL", cs:"CQL"};
+var HUNTF = {defender:{proc:"FileName",cmd:"ProcessCommandLine",parent:"InitiatingProcessFileName"},
+             cortex:{proc:"action_process_image_name",cmd:"action_process_image_command_line",parent:"actor_process_image_name"},
+             cs:{proc:"FileName",cmd:"CommandLine",parent:"ParentBaseFileName"}};
+
+/* ---------- settings ---------- */
+var ENV_IDS = ["env-lookback","env-limit","env-tcol","env-dataset","env-csos","env-exhost","env-exuser","env-exproc"];
+function loadEnv(){ var e = store.get("env", {}); ENV_IDS.forEach(function(id){ if (e[id] !== undefined) $(id).value = e[id]; }); }
+function saveEnv(){ var e = {}; ENV_IDS.forEach(function(id){ e[id] = $(id).value; }); store.set("env", e); }
+function env(){ return {lb:$("env-lookback").value, lim:$("env-limit").value, tcol:$("env-tcol").value,
+  ds:($("env-dataset").value.trim()||"xdr_data"), os:$("env-csos").value}; }
+
+/* ---------- state ---------- */
+var state = {tab:"defender", gen:{}, edit:{}, dirty:{defender:false,cortex:false,cs:false}};
+
+/* ---------- query generation ---------- */
+function getVals(k){
+  var el = $("f-" + k); if (!el) return [];
+  var v = splitVals(el.value); if (k==="user") v = v.map(normUser);
+  return uniq(v);
+}
+function build(p){
+  var sc = SCEN[$("scenario").value], s = SRC[p][sc.src], E = env(), L = [];
+  var failed = sc.logon && $("failedonly").checked;
+  var exact = $("exacthost").checked;
+  var base = (failed && s.failedBase) ? s.failedBase : s.base;
+
+  if (sc.hunt) L.push("// [" + sc.n + "] " + sc.label + "   MITRE " + sc.mitre);
+  if (p==="defender"){
+    L.push(base[0]); L.push("| where " + E.tcol + " > ago(" + E.lb + ")");
+    base.slice(1).forEach(function(x){ L.push(x); });
+    if (failed && s.failed) L.push(s.failed);
+  } else if (p==="cortex"){
+    L.push("config timeframe = " + E.lb); L.push("| dataset = " + E.ds);
+    base.forEach(function(x){ L.push(x); });
+  } else {
+    L.push("// Time range: set the picker to the last " + E.lb);
+    L.push(base[0]); if (E.os) L.push("| event_platform=" + E.os);
+    base.slice(1).forEach(function(x){ L.push(x); });
+  }
+  if (s.note) L.push(s.note);
+
+  if (sc.hunt){
+    ["parent","proc","cmd"].forEach(function(k){ if (sc[k]) L.push(RX[p](HUNTF[p][k], sc[k])); });
+  }
+
+  sc.fields.forEach(function(k){
+    var v = getVals(k); if (!v.length) return;
+    var m = s.f[k];
+    if (!m){ L.push("// Skipped " + FIELDS[k].label.toLowerCase() + ": not on this event in " + PNAME[p]); return; }
+    if (k==="hash"){ hashCond(p, m, v).forEach(function(x){ L.push(x); }); return; }
+    var f = typeof m === "string" ? m : m.f;
+    var mode = (typeof m === "object" && m.mode) ? m.mode : FIELDS[k].mode;
+    if (exact && (k==="host"||k==="user") && typeof m === "string") mode = "exact";
+    L.push(B[p](f, mode, v));
+  });
+
+  [["host","ex-host","env-exhost"],["user","ex-user","env-exuser"],["proc","ex-proc","env-exproc"]].forEach(function(t){
+    var v = uniq(splitVals($(t[1]).value).concat(splitVals($(t[2]).value)));
+    if (!v.length) return;
+    if (t[0]==="user") v = v.map(normUser);
+    var m = s.f[t[0]];
+    if (!m && t[0]==="proc" && s.f.parent && sc.src!=="process") m = null;
+    if (typeof m !== "string"){ L.push("// Exclusion on " + t[0] + " skipped: no field on this event"); return; }
+    L.push(EXC[p](m, v));
+  });
+
+  var g = $("groupby").value;
+  if (g){
+    var gm = s.f[g]; var gf = typeof gm === "string" ? gm : null;
+    if (!gf){ L.push("// Group by " + g + " not available here; showing raw events"); g = ""; }
+    else if (p==="defender"){
+      L.push("| summarize Events=count(), FirstSeen=min(" + E.tcol + "), LastSeen=max(" + E.tcol + ") by " + gf);
+      L.push("| sort by Events desc");
+    } else if (p==="cortex"){
+      L.push("| comp count() as Events, min(_time) as FirstSeen, max(_time) as LastSeen by " + gf);
+      L.push("| sort desc Events");
+    } else {
+      L.push("| groupBy([" + gf + "], function=[count(as=Events), min(@timestamp, as=FirstSeen), max(@timestamp, as=LastSeen)])");
+      L.push("| sort(Events, order=desc)");
+    }
+  }
+  if (!g){
+    if (p==="defender"){
+      L.push("| project " + s.proj.map(function(x){ return x==="TIME"?E.tcol:x; }).join(", "));
+      L.push("| sort by " + E.tcol + " desc"); L.push("| take " + E.lim);
+    } else if (p==="cortex"){
+      L.push("| fields " + s.proj.join(", ")); L.push("| sort desc _time"); L.push("| limit " + E.lim);
+    } else {
+      L.push("| table([" + s.proj.join(", ") + "], limit=" + E.lim + ", sortby=@timestamp, order=desc)");
+    }
+  }
+  return L.join("\n");
+}
+
+/* ---------- UI: scenario + entities ---------- */
+function fillScenarios(){
+  var sel = $("scenario"), h = '<optgroup label="Pivot on an entity">';
+  PIVOTS.forEach(function(s){ h += '<option value="' + s.id + '">' + s.label + '</option>'; });
+  h += '</optgroup><optgroup label="Hunts from the top-50 library">';
+  HUNTS.forEach(function(s){ h += '<option value="' + s.id + '">[' + s.n + '] ' + s.label + '</option>'; });
+  sel.innerHTML = h + '</optgroup>';
+}
+function buildEntities(){
+  var h = "";
+  FKEYS.forEach(function(k){
+    var F = FIELDS[k];
+    h += '<div data-key="' + k + '"><label for="f-' + k + '">' + F.label + '</label>' +
+         '<input type="text" id="f-' + k + '" placeholder="' + F.ph.replace(/"/g,"&quot;") + '" autocomplete="off" spellcheck="false"></div>';
+  });
+  $("entities").innerHTML = h;
+}
+function onScenario(){
+  var sc = SCEN[$("scenario").value];
+  document.querySelectorAll("#entities > div").forEach(function(d){ d.hidden = sc.fields.indexOf(d.getAttribute("data-key")) < 0; });
+  var note = sc.note || "";
+  if (sc.hunt) note = "Detection from the library, MITRE " + sc.mitre + ". Leave entities empty to hunt everywhere, or scope to a host or user. " + note;
+  $("scen-note").innerHTML = "";
+  $("scen-note").textContent = note;
+  $("failed-wrap").hidden = !sc.logon;
+  var opts = '<option value="">Raw events</option>';
+  ["host","user","proc","parent","ip","port","domain","file","regkey"].forEach(function(k){
+    var any = ["defender","cortex","cs"].some(function(p){ return typeof SRC[p][sc.src].f[k] === "string"; });
+    if (any) opts += '<option value="' + k + '">Count per ' + (FIELDS[k].label.replace(/ contains$/,"").toLowerCase()) + '</option>';
+  });
+  $("groupby").innerHTML = opts;
+  $("groupby").value = sc.group || "";
+  regen(false);
+}
+
+/* ---------- render ---------- */
+function regen(force){
+  var changed = false;
+  ["defender","cortex","cs"].forEach(function(p){
+    var g = build(p);
+    if (state.gen[p] !== g) changed = true;
+    state.gen[p] = g;
+    if (force || !state.dirty[p]){ state.edit[p] = g; state.dirty[p] = false; }
+  });
+  $("banner").hidden = !["defender","cortex","cs"].some(function(p){ return state.dirty[p] && state.edit[p] !== state.gen[p]; });
+  render();
+}
+function render(){
+  var t = state.tab;
+  document.querySelectorAll(".tab").forEach(function(b){ b.setAttribute("aria-selected", b.getAttribute("data-tab")===t ? "true":"false"); });
+  $("single").hidden = t==="all"; $("allview").hidden = t!=="all";
+  if (t==="all"){
+    var h = "";
+    ["defender","cortex","cs"].forEach(function(p){
+      h += '<div class="allcard"><div class="allhead"><span><i class="dot d-' + (p==="defender"?"def":p==="cortex"?"cor":"cs") + '"></i>' + PNAME[p] + ' · ' + LANG[p] +
+           '</span><button data-copy="' + p + '">Copy</button></div><pre></pre></div>';
+    });
+    $("allcards").innerHTML = h;
+    var pres = $("allcards").querySelectorAll("pre");
+    ["defender","cortex","cs"].forEach(function(p,i){ pres[i].textContent = state.edit[p]; });
+    return;
+  }
+  var ed = $("editor");
+  if (ed.value !== state.edit[t]) ed.value = state.edit[t];
+  $("edmeta").textContent = state.dirty[t] ? "Edited by you. Reset restores the generated query." : "Generated. Edit freely; your changes stay until you regenerate.";
+  renderFields(); lint(); suggest(); renderSnips();
+}
+
+/* ---------- copy ---------- */
+function copyText(txt, toastEl){
+  function ok(){ if (toastEl){ toastEl.textContent = "Copied"; setTimeout(function(){ toastEl.textContent = ""; }, 1600); } }
+  function fallback(){
+    var ta = document.createElement("textarea"); ta.value = txt; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); ok(); } catch(e){ if (toastEl) toastEl.textContent = "Select the text and press Ctrl+C"; }
+    document.body.removeChild(ta);
+  }
+  try { navigator.clipboard.writeText(txt).then(ok, fallback); } catch(e){ fallback(); }
+}
+
+/* ---------- writing suggestions ---------- */
+var STAGES = {
+ defender:["| where ","| project ","| extend ","| summarize count() by ","| join kind=inner (",") on ","| sort by ","| take 100","| distinct ","| top 20 by ","| project-away ","| mv-expand "],
+ cortex:["| filter ","| fields ","| alter ","| comp count() as Events by ","| join type=inner (",") as j j.","| sort desc ","| limit 100","| dedup ","| union ","| bin _time span = 1h"],
+ cs:["| groupBy([], function=count())","| table([])","| in(field=\"\", values=[])","| !in(field=\"\", values=[])","| join({}, field=, key=)","| eval ","| regex(\"\", field=)","| sort(field, order=desc)","| head(100)","| case { ; * }","| timeChart(function=count())"]
+};
+var KW = {
+ defender:["DeviceProcessEvents","DeviceNetworkEvents","DeviceFileEvents","DeviceLogonEvents","DeviceRegistryEvents","DeviceEvents","DeviceImageLoadEvents","DeviceInfo","DeviceNetworkInfo","EmailEvents","EmailUrlInfo","EmailAttachmentInfo","UrlClickEvents","IdentityLogonEvents","IdentityDirectoryEvents","IdentityQueryEvents","CloudAppEvents","AlertInfo","AlertEvidence","SigninLogs","SecurityEvent","AuditLogs",
+  "where","project","project-away","extend","summarize","count()","dcount()","make_set()","make_list()","arg_max()","arg_min()","bin()","ago()","between","contains","has","has_any","has_all","in~","!in~","startswith","endswith","matches regex","isnotempty()","isempty()","join","kind=inner","kind=leftanti","kind=leftouter","distinct","take","top","sort by","parse_json()","tostring()","toint()","extract()","datetime_diff()","countif()","iff()","case()","let","union","materialize()",
+  "ActionType","AdditionalFields","InitiatingProcessCommandLine","InitiatingProcessParentFileName","InitiatingProcessFolderPath","ProcessId","InitiatingProcessId","DeviceId","ReportId","LogonType","LocalIP","RemoteIPType","FileOriginUrl","SenderFromAddress","RecipientEmailAddress","Subject","NetworkMessageId","AccountUpn","AccountSid"],
+ cortex:["xdr_data","dataset","preset","config","timeframe","case_sensitive","ENUM.PROCESS","ENUM.PROCESS_START","ENUM.NETWORK","ENUM.FILE","ENUM.REGISTRY","ENUM.EVENT_LOG","ENUM.FILE_WRITE","ENUM.FILE_CREATE_NEW","ENUM.FILE_RENAME","ENUM.REGISTRY_SET_VALUE","event_type","event_sub_type",
+  "filter","fields","alter","comp","count()","count_distinct()","values()","min()","max()","dedup","sort","limit","join","union","bin","lowercase()","contains","incidr()","not in","arraystring()","json_extract_scalar()","to_string()","coalesce()","if()",
+  "causality_actor_process_image_name","causality_actor_process_command_line","actor_process_command_line","actor_process_image_path","action_process_image_path","action_process_username","os_actor_process_image_name","agent_id","agent_ip_addresses","action_local_ip","action_country","dns_query_name","action_file_extension"],
+ cs:["#event_simpleName","ProcessRollup2","SyntheticProcessRollup2","NetworkConnectIP4","NetworkListenIP4","DnsRequest","UserLogon","UserLogonFailed2","AsepValueUpdate","RegGenericValueUpdate","NewExecutableWritten","PeFileWritten","ScheduledTaskRegistered","ServiceStarted","event_platform","aid","cid",
+  "groupBy()","table()","in()","join()","selfJoinFilter()","defineTable()","eval","regex()","head()","tail()","sort()","count()","min()","max()","collect()","formatTime()","cidr()","ipLocation()","case","test()","timeChart()","bucket()","rename()","drop()","select()","ignoreCase=true",
+  "ImageFileName","ParentBaseFileName","GrandParentBaseFileName","TargetProcessId","ParentProcessId","ContextProcessId","RawProcessId","CommandLine","UserSid","LogonType","LocalAddressIP4","RemoteAddressIP4","RemotePort","DomainName","TargetFileName","RegObjectName","RegValueName","SHA256HashData","MD5HashData"]
+};
+function vocab(p){
+  var v = KW[p].slice();
+  Object.keys(SRC[p]).forEach(function(k){ var s = SRC[p][k];
+    s.proj.concat(s.extra||[]).forEach(function(x){ if (x!=="TIME") v.push(x); });
+    Object.keys(s.f).forEach(function(fk){ var m = s.f[fk];
+      if (typeof m === "string") v.push(m); else if (m && m.f) v.push(m.f); else if (m) Object.keys(m).forEach(function(h){ if (m[h]) v.push(m[h]); }); });
+  });
+  if (p==="defender") v.push("Timestamp","TimeGenerated");
+  return uniq(v);
+}
+var VOC = {defender:vocab("defender"), cortex:vocab("cortex"), cs:vocab("cs")};
+var cur = {prefix:"", list:[], stage:false};
+function caretInfo(){
+  var ed = $("editor"), pos = ed.selectionStart, before = ed.value.slice(0,pos);
+  var line = before.slice(before.lastIndexOf("\n")+1);
+  return {pos:pos, before:before, line:line};
+}
+function suggest(){
+  var t = state.tab; if (t==="all") return;
+  var c = caretInfo(), box = $("sugg"), list = [], stage = false;
+  var m = c.before.match(/[A-Za-z_#@][\w.#@~!-]*$/);
+  if (/^\s*\|?\s*$/.test(c.line) && document.activeElement === $("editor")){
+    list = STAGES[t]; stage = true; cur.prefix = c.line;
+  } else if (m && m[0].length >= 2){
+    var pre = m[0].toLowerCase();
+    list = VOC[t].filter(function(w){ var l = w.toLowerCase(); return l.indexOf(pre)===0 && l!==pre; }).slice(0,8);
+    if (list.length < 8){
+      VOC[t].forEach(function(w){ var l = w.toLowerCase(); if (list.length<8 && l.indexOf(pre)>0 && list.indexOf(w)<0) list.push(w); });
+    }
+    cur.prefix = m[0];
+  }
+  cur.list = list; cur.stage = stage;
+  if (!list.length){
+    box.innerHTML = '<span>Start a new line to see the next stage options. Type two letters for fields and functions. <kbd>Tab</kbd> accepts the first.</span>';
+    return;
+  }
+  box.innerHTML = '<span>' + (stage ? "Next stage:" : "Suggestions:") + '</span>';
+  list.forEach(function(w,i){
+    var b = document.createElement("button"); b.className = "chip" + (i===0?" first":""); b.type="button"; b.textContent = w;
+    b.addEventListener("mousedown", function(e){ e.preventDefault(); accept(w); });
+    box.appendChild(b);
+  });
+}
+function accept(w){
+  var ed = $("editor"), pos = ed.selectionStart, v = ed.value;
+  var start = pos - (cur.stage ? cur.prefix.length : cur.prefix.length);
+  var ins = w;
+  ed.value = v.slice(0,start) + ins + v.slice(pos);
+  var np = start + ins.length; ed.focus(); ed.setSelectionRange(np,np);
+  onEdit();
+}
+function insertAtCaret(txt){
+  var ed = $("editor"), s = ed.selectionStart, e = ed.selectionEnd, v = ed.value;
+  ed.value = v.slice(0,s) + txt + v.slice(e); ed.focus(); ed.setSelectionRange(s+txt.length, s+txt.length); onEdit();
+}
+function renderFields(){
+  var p = state.tab, s = SRC[p][SCEN[$("scenario").value].src];
+  var list = []; s.proj.concat(s.extra||[]).forEach(function(x){ list.push(x==="TIME"?env().tcol:x); });
+  var box = $("fieldchips"); box.innerHTML = "";
+  uniq(list).forEach(function(f){
+    var b = document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=f;
+    b.addEventListener("click", function(){ insertAtCaret(f); });
+    box.appendChild(b);
+  });
+}
+
+/* ---------- lint ---------- */
+function lint(){
+  var p = state.tab, q = state.edit[p] || "", tips = [];
+  var body = q.split("\n").filter(function(l){ return !/^\s*\/\//.test(l); }).join("\n");
+  function W(t){ tips.push({w:true,t:t}); } function T(t){ tips.push({w:false,t:t}); }
+  if (p==="defender"){
+    if (!/ago\s*\(|between\s*\(/.test(body)) W("<b>No time filter.</b> Add <code>| where Timestamp &gt; ago(24h)</code> right after the table so the query stays fast.");
+    if (/==\s*"/.test(body)) T("<b>Case.</b> <code>==</code> is case-sensitive. Use <code>=~</code> for strings like hostnames and process names.");
+    if (/\bcontains\b/.test(body)) T("<b>Speed.</b> <code>has</code> is faster than <code>contains</code> when you match a whole word, like a hostname or a domain. Keep <code>contains</code> for fragments.");
+    if (!/\b(take|limit|summarize|top|count\(\))\b/.test(body)) T("<b>Volume.</b> Advanced Hunting caps returned rows. End with <code>| take 500</code> or a <code>summarize</code>.");
+    if (/\bjoin\b/.test(body) && !/kind\s*=/.test(body)) W("<b>Join kind.</b> KQL defaults to <code>innerunique</code>, which drops duplicate left rows. Set <code>kind=inner</code> unless you want that.");
+    if (/\bsearch\b/.test(body)) W("<b>search is slow.</b> Name the table and filter a column instead.");
+    if (/TimeGenerated/.test(body) && /Device\w+Events/.test(body) && env().tcol==="Timestamp") T("<b>Portal vs Sentinel.</b> In the Defender portal the time column is <code>Timestamp</code>; in Sentinel it is <code>TimeGenerated</code>.");
+  } else if (p==="cortex"){
+    if (!/config\s+timeframe/.test(body)) T("<b>Time.</b> Without <code>config timeframe = 24h</code> the query uses the time picker.");
+    if (/dataset\s*=\s*xdr_data/.test(body) && !/event_type/.test(body)) W("<b>Broad scan.</b> Filter <code>event_type</code> first; scanning all of <code>xdr_data</code> is slow.");
+    if (/[^!<>~=]=\s*"[^"]*"/.test(body.replace(/config[^\n]*/g,""))) T("<b>Case.</b> <code>=</code> on strings is case-sensitive. Wrap the field in <code>lowercase()</code> or use <code>~=</code> with <code>(?i)</code>.");
+    if (!/\b(limit|comp)\b/.test(body)) T("<b>Volume.</b> Add <code>| limit 500</code> or a <code>comp</code> stage.");
+    if (/\bjoin\b/.test(body)) T("<b>Join.</b> Name the right side with <code>as</code> and reference its fields with that prefix.");
+  } else {
+    if (!/#event_simpleName/.test(body)) W("<b>No event filter.</b> Start with <code>#event_simpleName=…</code>; tag filters are what make CQL fast.");
+    if (/=\s*"?\*[^\s]/.test(body)) T("<b>Leading wildcard.</b> <code>=*text*</code> scans every value. A regex like <code>Field=/text/i</code> is clearer.");
+    if (/#event_simpleName/.test(body) && !/event_platform/.test(body)) T("<b>Platform.</b> Add <code>| event_platform=Win</code> when the hunt is Windows-only.");
+    if (/=\/[^\n]*\/(?!i)/.test(body)) T("<b>Case.</b> Regex without the <code>i</code> flag is case-sensitive: <code>/text/i</code>.");
+    if (/\bjoin\(/.test(body)) W("<b>join() limits.</b> The subquery is capped. For process to network pivots prefer <code>selfJoinFilter()</code> on aid and process ID.");
+    if (!/\b(table|groupBy|head|tail|timeChart)\(/.test(body)) T("<b>Output.</b> End with <code>table([...])</code> or <code>groupBy()</code> to shape results.");
+  }
+  if (/\/\/ Skipped/.test(q)) W("<b>Skipped input.</b> One of your entities has no field on this event for " + PNAME[p] + ". See the comment in the query.");
+  if (!tips.length) T("<b>Looks good.</b> No issues spotted.");
+  $("tips").innerHTML = tips.map(function(x){ return '<li' + (x.w?' class="warn"':'') + '>' + x.t + '</li>'; }).join("");
+}
+
+/* ---------- snippets ---------- */
+function getSnips(){ return store.get("snips", []); }
+function renderSnips(){
+  var p = state.tab, list = getSnips(), box = $("snips"); box.innerHTML = "";
+  var mine = list.map(function(s,i){ s.i=i; return s; }).filter(function(s){ return s.p===p; });
+  if (!mine.length){ box.innerHTML = '<p class="empty">No saved ' + PNAME[p] + ' queries yet. Edit a query, name it and save. Saved in this browser only.</p>'; return; }
+  mine.forEach(function(s){
+    var d = document.createElement("div"); d.className="snip";
+    var n = document.createElement("span"); n.className="nm"; n.textContent = s.name;
+    var r = document.createElement("div"); r.className="row";
+    var l = document.createElement("button"); l.type="button"; l.textContent="Load";
+    l.addEventListener("click", function(){ loadSnip(s); });
+    var x = document.createElement("button"); x.type="button"; x.className="ghost"; x.textContent="Delete";
+    x.addEventListener("click", function(){ var a = getSnips(); a.splice(s.i,1); store.set("snips", a); renderSnips(); });
+    r.appendChild(l); r.appendChild(x); d.appendChild(n); d.appendChild(r); box.appendChild(d);
+  });
+}
+function loadSnip(s){
+  var map = {host:getVals("host")[0], user:getVals("user")[0], ip:getVals("ip")[0], hash:getVals("hash")[0], domain:getVals("domain")[0], process:getVals("proc")[0], lookback:env().lb};
+  var txt = s.text.replace(/\{\{(\w+)\}\}/g, function(m,k){ return map[k] !== undefined && map[k] !== "" ? map[k] : m; });
+  state.edit[s.p] = txt; state.dirty[s.p] = true; render();
+  flash("Loaded " + s.name);
+}
+function flash(t){ var el = $("toast"); el.textContent = t; setTimeout(function(){ el.textContent=""; }, 1800); }
+
+/* ---------- events ---------- */
+function onEdit(){
+  var t = state.tab; state.edit[t] = $("editor").value; state.dirty[t] = state.edit[t] !== state.gen[t];
+  $("edmeta").textContent = state.dirty[t] ? "Edited by you. Reset restores the generated query." : "Generated. Edit freely; your changes stay until you regenerate.";
+  lint(); suggest();
+}
+var EXAMPLE = {host:"WS-FIN-042", user:"CORP\\j.doe"};
+function setExample(on){
+  FKEYS.forEach(function(k){ var el = $("f-"+k); el.value = on && EXAMPLE[k] ? EXAMPLE[k] : ""; });
+  $("example-pill").hidden = !on;
+}
+function init(){
+  fillScenarios(); buildEntities(); loadEnv();
+  var last = store.get("tab", "defender"); if (["defender","cortex","cs","all"].indexOf(last)>=0) state.tab = last;
+  setExample(true);
+  $("scenario").value = "process";
+  $("scenario").addEventListener("change", onScenario);
+  $("entities").addEventListener("input", function(){ $("example-pill").hidden = true; regen(false); });
+  ["groupby","failedonly","exacthost","ex-host","ex-user","ex-proc"].forEach(function(id){
+    $(id).addEventListener("input", function(){ regen(false); }); $(id).addEventListener("change", function(){ regen(false); });
+  });
+  ENV_IDS.forEach(function(id){ $(id).addEventListener("change", function(){ saveEnv(); regen(false); }); $(id).addEventListener("input", function(){ saveEnv(); regen(false); }); });
+  document.querySelectorAll(".tab").forEach(function(b){ b.addEventListener("click", function(){ state.tab = b.getAttribute("data-tab"); store.set("tab", state.tab); render(); }); });
+  $("btn-regen").addEventListener("click", function(){ regen(true); });
+  $("btn-reset").addEventListener("click", function(){ var t = state.tab; state.edit[t] = state.gen[t]; state.dirty[t] = false; $("banner").hidden = !["defender","cortex","cs"].some(function(p){ return state.dirty[p] && state.edit[p] !== state.gen[p]; }); render(); });
+  $("btn-copy").addEventListener("click", function(){ copyText($("editor").value, $("toast")); });
+  $("allcards").addEventListener("click", function(e){ var b = e.target.closest("[data-copy]"); if (!b) return; var p = b.getAttribute("data-copy"); copyText(state.edit[p], null); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy"; }, 1500); });
+  $("btn-clear").addEventListener("click", function(){ setExample(false); regen(false); });
+  $("btn-example").addEventListener("click", function(){ setExample(true); regen(false); });
+  $("btn-save").addEventListener("click", function(){
+    var t = state.tab, n = $("snipname").value.trim();
+    if (!n){ $("snipname").focus(); flash("Name the query first"); return; }
+    var a = getSnips(); a.push({name:n, p:t, text:$("editor").value}); store.set("snips", a); $("snipname").value = ""; renderSnips(); flash("Saved");
+  });
+  var ed = $("editor");
+  ed.addEventListener("input", onEdit);
+  ed.addEventListener("click", suggest); ed.addEventListener("keyup", function(e){ if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].indexOf(e.key)>=0) suggest(); });
+  ed.addEventListener("focus", suggest);
+  ed.addEventListener("keydown", function(e){
+    if (e.key === "Tab" && !e.shiftKey){
+      e.preventDefault();
+      if (cur.list.length) accept(cur.list[0]); else insertAtCaret("  ");
+    }
+  });
+  onScenario();
+}
+init();
+})();
+</script>
+</body>
+</html>

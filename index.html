@@ -5,15 +5,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hunt Desk</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Client-side query builder for Defender XDR (KQL), Cortex XDR (XQL) and CrowdStrike Falcon (CQL).">
+<meta name="description" content="Client-side query builder for Defender XDR (KQL), Cortex XDR (XQL), CrowdStrike Falcon (CQL) and OpenSearch (PPL), with a Windows and Sysmon event ID lookup and latest-threat hunts.">
 <style>
 /* Layout: console desk. Left rail = inputs, right = query editor. Stacks to one column on phones. */
 :root{
   --bg:#eef2f1; --surface:#ffffff; --sunk:#f5f8f7; --ink:#15201c; --muted:#5a6a64; --line:#d3ddd9;
   --accent:#0b6e64; --accent-ink:#ffffff; --accent-soft:#dcefeb;
   --warn:#9a5b00; --warn-soft:#fbf0dc; --info-soft:#e7eef8; --info:#2a5592;
-  --p-def:#2f6fdf; --p-cor:#d9621f; --p-cs:#cc3434;
+  --p-def:#2f6fdf; --p-cor:#d9621f; --p-cs:#cc3434; --p-os:#7b55d4;
   --code-bg:#f7faf9; --code-ink:#1b2a25;
   --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -23,13 +22,13 @@
   --bg:#0e1312; --surface:#151c1a; --sunk:#111816; --ink:#e1e9e6; --muted:#8c9c96; --line:#26312e;
   --accent:#3fc4aa; --accent-ink:#06211c; --accent-soft:#163631;
   --warn:#f0b450; --warn-soft:#2e2412; --info-soft:#152238; --info:#8db4ef;
-  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b;
+  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b; --p-os:#a98cf0;
   --code-bg:#0b100f; --code-ink:#d6e4df; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1312; --surface:#151c1a; --sunk:#111816; --ink:#e1e9e6; --muted:#8c9c96; --line:#26312e;
   --accent:#3fc4aa; --accent-ink:#06211c; --accent-soft:#163631;
   --warn:#f0b450; --warn-soft:#2e2412; --info-soft:#152238; --info:#8db4ef;
-  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b;
+  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b; --p-os:#a98cf0;
   --code-bg:#0b100f; --code-ink:#d6e4df; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;
@@ -41,7 +40,7 @@ h1 span{color:var(--accent)}
 .sub{color:var(--muted);margin:2px 0 0;font-size:13px}
 .plats{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
-.d-def{background:var(--p-def)}.d-cor{background:var(--p-cor)}.d-cs{background:var(--p-cs)}
+.d-def{background:var(--p-def)}.d-cor{background:var(--p-cor)}.d-cs{background:var(--p-cs)}.d-os{background:var(--p-os)}
 .grid{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -112,6 +111,45 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
 .empty{font-size:12px;color:var(--muted)}
 .toast{font-size:12px;color:var(--accent);min-height:1em}
 .foot{font-size:12px;color:var(--muted);max-width:80ch}
+.keyfield{border-left:3px solid var(--accent);padding-left:8px;margin-left:-11px}
+.keyfield label::after{content:"Key";margin-left:6px;font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+/* event ID lookup */
+.lk{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.lkbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#lk-q{flex:1 1 260px;width:auto;font-family:var(--f-mono);font-size:15px;padding:9px 11px}
+#lk-src{width:auto;flex:0 0 auto}
+.lkres{display:flex;flex-direction:column;gap:12px;min-width:0}
+.lkres>.ghost{align-self:flex-start}
+.lklist{display:flex;flex-direction:column;gap:4px}
+.lkrow{display:flex;gap:10px;align-items:center;text-align:left;width:100%;padding:7px 10px}
+.evcard{border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0}
+.evhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:var(--sunk);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.evid{font-family:var(--f-mono);font-weight:500;font-size:16px;color:var(--accent);margin-right:4px}
+.srcpill{font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--info-soft);color:var(--info);white-space:nowrap}
+.evbody{padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 22px}
+@media (max-width:800px){.evbody{grid-template-columns:minmax(0,1fr)}}
+.evbody .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.evbody p{margin:0;font-size:13px}
+.evbody .eyebrow{margin-bottom:5px}
+.evbody a{color:var(--accent)}
+.full{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.kc{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.kc span{font-size:10.5px;text-align:center;padding:6px 2px;border-radius:3px;background:var(--sunk);color:var(--muted);border:1px solid var(--line);line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.kc span.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:8px}
+.tq{border:1px solid var(--line);border-radius:5px;padding:9px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tqh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+.tac{font-size:11px;color:var(--muted)}
+.tid{font-family:var(--f-mono);font-size:11.5px;color:var(--accent);font-weight:500}
+.tlink{font-family:var(--f-mono);font-size:12px;color:var(--accent);padding:1px 6px;border-color:var(--accent)}
+.mv{display:flex;gap:8px;align-items:flex-start;font-size:12px}
+.mv>b{flex:0 0 62px;color:var(--muted);font-weight:500;font-size:11.5px;padding-top:3px}
+.mv .chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.tchip{font-size:11.5px;padding:2px 7px;text-align:left}
+.tchip.hunt{border-color:var(--accent);color:var(--accent)}
+.rq{border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.rqh{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--sunk);font-size:12px}
+.rq pre{margin:0;padding:8px 10px;font-family:var(--f-mono);font-size:11.5px;background:var(--code-bg);color:var(--code-ink);overflow-x:auto}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
@@ -127,8 +165,24 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
       <span><i class="dot d-def"></i>Defender XDR · KQL</span>
       <span><i class="dot d-cor"></i>Cortex XDR · XQL</span>
       <span><i class="dot d-cs"></i>CrowdStrike NG-SIEM · CQL</span>
+      <span><i class="dot d-os"></i>OpenSearch · PPL</span>
     </div>
   </header>
+
+  <section class="panel" aria-label="Event ID lookup">
+    <div class="lk">
+      <div class="row" style="justify-content:space-between">
+        <p class="eyebrow">Event ID lookup · meaning, attack, kill chain, MITRE</p>
+        <span class="hint" style="margin:0"><span id="lk-count"></span> · press <kbd>/</kbd> to jump here</span>
+      </div>
+      <div class="lkbar">
+        <input type="text" id="lk-q" placeholder="4625 · sysmon 10 · 4624, 4672 · kerberos · T1003.001" autocomplete="off" spellcheck="false" aria-label="Event ID or keyword">
+        <select id="lk-src" aria-label="Log source"></select>
+        <button id="lk-clear" class="ghost">Clear</button>
+      </div>
+      <div id="lk-res" class="lkres"></div>
+    </div>
+  </section>
 
   <div class="grid">
     <!-- LEFT RAIL -->
@@ -211,6 +265,11 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
               </div>
             </div>
             <div>
+              <label for="env-osidx">OpenSearch index pattern</label>
+              <input type="text" id="env-osidx" value="winlogbeat-*">
+              <p class="hint">Fields follow ECS (Winlogbeat / Elastic Agent style). Wazuh uses <code>data.win.*</code>.</p>
+            </div>
+            <div>
               <label for="env-exhost">Always exclude hosts</label>
               <textarea class="small" id="env-exhost" placeholder="Scanners, jump hosts"></textarea>
             </div>
@@ -234,7 +293,8 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
         <button class="tab" role="tab" data-tab="defender"><i class="dot d-def"></i>Defender<span class="lang">KQL</span></button>
         <button class="tab" role="tab" data-tab="cortex"><i class="dot d-cor"></i>Cortex<span class="lang">XQL</span></button>
         <button class="tab" role="tab" data-tab="cs"><i class="dot d-cs"></i>CrowdStrike<span class="lang">CQL</span></button>
-        <button class="tab" role="tab" data-tab="all">All three</button>
+        <button class="tab" role="tab" data-tab="os"><i class="dot d-os"></i>OpenSearch<span class="lang">PPL</span></button>
+        <button class="tab" role="tab" data-tab="all">All four</button>
       </div>
 
       <div class="banner" id="banner" hidden>
@@ -282,7 +342,7 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
     </section>
   </div>
 
-  <p class="foot">Runs entirely in your browser: no backend, no analytics, no requests carrying what you type. Field names follow the public schemas (Defender Advanced Hunting, Cortex <code>xdr_data</code>, Falcon NG-SIEM). Test each template once per tenant before relying on it, since collection settings and licensing change what exists.</p>
+  <p class="foot">Runs entirely in your browser: no backend, no analytics, no requests carrying what you type. Field names follow the public schemas (Defender Advanced Hunting, Cortex <code>xdr_data</code>, Falcon NG-SIEM, ECS for OpenSearch). Test each template once per tenant before relying on it, since collection settings and licensing change what exists. Event ID cards show the usual reading of each event; previous and next moves are common attacker paths, not a fixed order. OpenSearch hunts from the library use the PPL <code>regex</code> command (OpenSearch 3.0+).</p>
 </div>
 
 <script>
@@ -307,7 +367,8 @@ var FIELDS = {
   cmd:    {label:"Command line contains", ph:"-enc, downloadstring", mode:"contains"},
   file:   {label:"File name contains", ph:"invoice, .iso", mode:"contains"},
   folder: {label:"Folder path contains", ph:"\\AppData\\Local\\Temp", mode:"contains"},
-  regkey: {label:"Registry key contains", ph:"CurrentVersion\\Run", mode:"contains"}
+  regkey: {label:"Registry key contains", ph:"CurrentVersion\\Run", mode:"contains"},
+  regdata:{label:"Registry value data contains", ph:"powershell, mshta, http", mode:"contains"}
 };
 var FKEYS = Object.keys(FIELDS);
 
@@ -336,7 +397,7 @@ var SRC = {
     proj:["TIME","DeviceName","AccountDomain","AccountName","ActionType","LogonType","RemoteIP","FailureReason"],
     extra:["RemoteDeviceName","IsLocalAdmin","Protocol"]},
   registry: {base:["DeviceRegistryEvents"],
-    f:{host:"DeviceName",user:"InitiatingProcessAccountName",regkey:"RegistryKey",proc:"InitiatingProcessFileName"},
+    f:{host:"DeviceName",user:"InitiatingProcessAccountName",regkey:"RegistryKey",regdata:"RegistryValueData",proc:"InitiatingProcessFileName"},
     proj:["TIME","DeviceName","ActionType","RegistryKey","RegistryValueName","RegistryValueData","InitiatingProcessFileName"],
     extra:["InitiatingProcessCommandLine","PreviousRegistryValueData"]}
  },
@@ -365,7 +426,7 @@ var SRC = {
     extra:["action_evtlog_level","action_evtlog_source"],
     note:"// Needs Windows Security event log collection on the agent"},
   registry: {base:["| filter event_type = ENUM.REGISTRY"],
-    f:{host:"agent_hostname",user:"actor_effective_username",regkey:"action_registry_key_name",proc:"actor_process_image_name"},
+    f:{host:"agent_hostname",user:"actor_effective_username",regkey:"action_registry_key_name",regdata:"action_registry_data",proc:"actor_process_image_name"},
     proj:["_time","agent_hostname","event_sub_type","action_registry_key_name","action_registry_value_name","action_registry_data","actor_process_image_name"],
     extra:["actor_process_command_line"]}
  },
@@ -392,9 +453,35 @@ var SRC = {
     proj:["@timestamp","ComputerName","#event_simpleName","UserName","LogonType","RemoteAddressIP4"],
     extra:["LogonDomain","UserSid","aid"]},
   registry: {base:["#event_simpleName=/^(AsepValueUpdate|RegGenericValueUpdate|RegSystemConfigValueUpdate)$/"],
-    f:{host:"ComputerName",regkey:"RegObjectName"},
+    f:{host:"ComputerName",regkey:"RegObjectName",regdata:"RegStringValue"},
     proj:["@timestamp","ComputerName","#event_simpleName","RegObjectName","RegValueName","RegStringValue"],
     extra:["ContextProcessId","aid"]}
+ },
+ os: {
+  process: {base:["| where `event.code` = '1' or `event.code` = '4688'"],
+    f:{host:"host.name",user:"user.name",proc:"process.name",parent:"process.parent.name",cmd:"process.command_line",hash:{md5:"process.hash.md5",sha1:"process.hash.sha1",sha256:"process.hash.sha256"}},
+    proj:["@timestamp","host.name","user.name","process.parent.name","process.name","process.command_line","process.hash.sha256"],
+    extra:["process.executable","process.parent.command_line","process.pid","event.code","winlog.event_data.OriginalFileName"]},
+  network: {base:["| where `event.code` = '3' or `event.code` = '5156'"],
+    f:{host:"host.name",user:"user.name",ip:"destination.ip",port:"destination.port",domain:"destination.domain",proc:"process.name"},
+    proj:["@timestamp","host.name","user.name","process.name","destination.ip","destination.port","destination.domain"],
+    extra:["source.ip","source.port","network.transport","network.direction"]},
+  dns: {base:["| where `event.code` = '22'"],
+    f:{host:"host.name",domain:"dns.question.name"},
+    proj:["@timestamp","host.name","process.name","dns.question.name","dns.resolved_ip"],
+    extra:["user.name","process.executable"]},
+  file: {base:["| where `event.code` = '11' or `event.code` = '23' or `event.code` = '26'"],
+    f:{host:"host.name",user:"user.name",file:"file.name",folder:"file.path",proc:"process.name",hash:{md5:"file.hash.md5",sha1:"file.hash.sha1",sha256:"file.hash.sha256"}},
+    proj:["@timestamp","host.name","user.name","event.code","file.name","file.path","process.name"],
+    extra:["file.extension","process.executable"]},
+  logon: {base:["| where `event.code` = '4624' or `event.code` = '4625'"], failedBase:["| where `event.code` = '4625'"],
+    f:{host:"host.name",user:"user.name",ip:"source.ip"},
+    proj:["@timestamp","host.name","user.domain","user.name","event.code","winlog.event_data.LogonType","source.ip"],
+    extra:["winlog.event_data.SubStatus","winlog.event_data.WorkstationName","winlog.event_data.AuthenticationPackageName"]},
+  registry: {base:["| where `event.code` = '12' or `event.code` = '13' or `event.code` = '14'"],
+    f:{host:"host.name",user:"user.name",regkey:"registry.path",regdata:"registry.data.strings",proc:"process.name"},
+    proj:["@timestamp","host.name","event.code","registry.path","registry.data.strings","process.name"],
+    extra:["process.executable"]}
  }
 };
 
@@ -441,10 +528,59 @@ var HUNTS = [
  {n:"48",label:"Cryptominer",mitre:"T1496",cmd:"(stratum[+]tcp|xmrig|--donate-level|nicehash|cryptonight|minerd)"}
 ];
 HUNTS.forEach(function(h){ h.id = "h" + h.n; h.src = "process"; h.fields = ["host","user","proc","cmd"]; h.hunt = true; });
-var SCEN = {}; PIVOTS.concat(HUNTS).forEach(function(s){ SCEN[s.id] = s; });
+/* ---------- latest threats: several searches per threat; key = the input that pins this attack ---------- */
+var SHELLS = "^(cmd|powershell|pwsh|mshta|wscript|cscript|curl|msiexec|rundll32|regsvr32|conhost|finger|certutil|bitsadmin)[.]exe$";
+var THREATS = [
+ {n:"CF1", threat:"ClickFix", label:"Commands pasted into Win+R (RunMRU)", mitre:"T1204.004", src:"registry",
+  rx:{regkey:"currentversion.explorer.runmru", regdata:"(powershell|pwsh|mshta|cmd|curl|wget|bitsadmin|certutil|rundll32|regsvr32|msiexec|conhost|finger|wscript|cscript)([.]exe)? +.{6,}|https?:"},
+  fields:["host","user","regdata"], key:"regdata", labels:{regdata:"Pasted command contains"}, ph:{regdata:"verification, captcha, cloudflare, payload domain"},
+  note:"Explorer writes every Win+R command to HKCU RunMRU. A LOLBin with arguments or a URL there means a user pasted something. A bare mshta\\1 or cmd\\1 is a user opening the tool: ignore. CrowdStrike may not record RunMRU writes; use CF2 there."},
+ {n:"CF2", threat:"ClickFix", label:"Explorer launching scripts with ClickFix traits", mitre:"T1204.004", src:"process",
+  rx:{parent:"^explorer[.]exe$", proc:SHELLS, cmd:"(https?:|iex|invoke-(expression|webrequest|restmethod)|-e(nc|ncodedcommand)? |frombase64|downloadstring|-w(indowstyle)? h|#.*(robot|captcha|verif|human|ray id|cloudflare))"},
+  fields:["host","user","cmd"], key:"cmd", labels:{cmd:"Command contains"}, ph:{cmd:"payload domain, 'I am not a robot', verification ID"},
+  note:"The pasted command runs as a child of explorer.exe. Lures often end with a # comment such as 'I am not a robot - Verification ID' to hide the real command in the Run box."},
+ {n:"CF3", threat:"ClickFix", label:"FileFix: browser launching scripts", mitre:"T1204.004", src:"process",
+  rx:{parent:"^(chrome|msedge|firefox|brave|opera)[.]exe$", proc:SHELLS},
+  fields:["host","user","cmd"], key:"cmd", labels:{cmd:"Command contains"}, ph:{cmd:"payload domain, lure text"},
+  note:"FileFix variant: the user pastes the command into the File Explorer address bar of a browser upload dialog, so the parent is the browser and RunMRU stays empty."},
+ {n:"CF4", threat:"ClickFix", label:"Payload download after the paste", mitre:"T1105", src:"network",
+  rx:{proc:"^(mshta|powershell|pwsh|curl|finger|msiexec|rundll32|certutil|bitsadmin)[.]exe$"},
+  fields:["host","domain","ip"], key:"domain", labels:{domain:"Payload domain / URL contains"}, ph:{domain:"the domain from the pasted command"},
+  note:"Second stage fetched by the pasted command. Put the domain from CF1 or CF2 here to see every host that pulled it. CrowdStrike network events carry no process name: pivot on ContextProcessId."},
+ {n:"AX1", threat:"ARTEX", label:"Web or app server spawning shells", mitre:"T1505.003", src:"process",
+  rx:{parent:"^(w3wp|httpd|nginx|php-cgi|php|tomcat[0-9]*|java|javaw|node|sqlservr)[.]exe$", proc:"^(cmd|powershell|pwsh|whoami|net|net1|certutil|bitsadmin|curl|rundll32|systeminfo|nltest|reg|ipconfig|tasklist)[.]exe$"},
+  fields:["host","user","cmd"], key:"host", labels:{host:"Exposed server hostname"}, ph:{host:"WEB01, APP-SRV"},
+  note:"ARTEX agents exploit internet-facing apps and run plain tools through web shells, so the server process becomes the parent of shells and recon commands. Microsoft calls this process tree a key signal."},
+ {n:"AX2", threat:"ARTEX", label:"SQL Server running commands (xp_cmdshell)", mitre:"T1505.001", src:"process",
+  rx:{parent:"^sqlservr[.]exe$"},
+  fields:["host","cmd"], key:"host", labels:{host:"SQL Server hostname"}, ph:{host:"SQL01"},
+  note:"Sophos saw blind SQL injection (WAITFOR DELAY), IS_SRVROLEMEMBER checks, then xp_cmdshell. Any child of sqlservr.exe is worth a look."},
+ {n:"AX3", threat:"ARTEX", label:"New script files in web folders", mitre:"T1505.003", src:"file",
+  rx:{file:"[.](aspx|ashx|asmx|asp|php|jsp|jspx|cfm)$", folder:"(inetpub|wwwroot|htdocs|webapps|www|upload)"},
+  fields:["host","file","folder"], key:"host", labels:{host:"Exposed server hostname"}, ph:{host:"WEB01"},
+  note:"Rapid sequences of similarly named web shells in web or upload folders. Check who wrote them: the web server process, not a deployment tool."},
+ {n:"AX4", threat:"ARTEX", label:"Machine-speed failed logon burst", mitre:"T1110.003", src:"logon", logon:true, failed:true, group:"ip",
+  fields:["host","user","ip"], key:"ip", labels:{ip:"Source IP of the burst"}, ph:{ip:"attacker or VPN egress IP"},
+  note:"Counts failures per source. Agents spray at machine speed (one case logged 2,900 failures a minute) and switch path right after a block. Cloud sprays show in Entra SigninLogs, not endpoint logons."},
+ {n:"AX5", threat:"ARTEX", label:"Tunnels used in ARTEX intrusions", mitre:"T1572", src:"process",
+  rx:{cmd:"(chisel|softether|vpnbridge|vpnclient|ligolo|frpc|tor[.]exe| r:socks|client [0-9.]+:[0-9]+)"},
+  fields:["host","user","cmd"], key:"cmd", labels:{cmd:"Tool or command contains"}, ph:{cmd:"chisel, softether"},
+  note:"Vapor Panda loaded BLOODALCHEMY through a renamed legitimate program, then tunnelled out with Chisel and SoftEther, partly over Tor."},
+ {n:"AX6", threat:"ARTEX", label:"Connections to published ARTEX infrastructure", mitre:"T1071", src:"network", group:"host",
+  fields:["ip","host"], key:"ip", labels:{ip:"ARTEX infrastructure IPs"}, fill:{ip:"85.202.161.25, 45.249.89.172"},
+  note:"IPs published by Sophos CTU (Nov 2026). Web logs may also show the user agents artex-enrich/* and norma/*; attackers can change both."},
+ {n:"AX7", threat:"ARTEX", label:"AdaptixC2 payload hash (staged as msdtc.exe)", mitre:"T1036", src:"process", group:"host",
+  fields:["hash","host"], key:"hash", labels:{hash:"Payload hash"}, fill:{hash:"527b66e91b4b7d382fadffc6127e07b0c0543ef1c2d18ac0f16dfde9da8934d5"},
+  note:"SHA256 published by Sophos CTU. The file gets a random name on victims, so search the hash, not the name."}
+];
+THREATS.forEach(function(h){ h.id = "x" + h.n.toLowerCase(); h.isThreat = true; });
+var SCEN = {}; PIVOTS.concat(HUNTS, THREATS).forEach(function(s){ SCEN[s.id] = s; });
 
 /* ---------- helpers ---------- */
 function qs(v){ return '"' + String(v).replace(/\\/g,"\\\\").replace(/"/g,'\\"') + '"'; }
+function sq(v){ return "'" + String(v).replace(/\\/g,"\\\\").replace(/'/g,"''") + "'"; }
+function bt(f){ return "`" + f + "`"; }
+function ivl(lb){ var n = parseInt(lb,10) || 24; return n + (/d$/.test(lb) ? " DAY" : " HOUR"); }
 function rxe(v){ return String(v).replace(/[.*+?^${}()|[\]\\\/]/g,"\\$&"); }
 function csrx(r){ return r.replace(/\//g,"\\/"); }
 function normUser(v){ v = v.split("\\").pop(); if (v.indexOf("@") > 0) v = v.split("@")[0]; return v; }
@@ -470,17 +606,26 @@ var B = {
   if (mode==="contains") return "| " + f + "=/(" + v.map(rxe).join("|") + ")/i";
   if (mode==="exact") return "| in(field=\"" + f + "\", values=[" + v.map(qs).join(", ") + "], ignoreCase=true)";
   return "| in(field=\"" + f + "\", values=[" + v.map(function(x){return qs(String(x));}).join(", ") + "])";
+ },
+ os: function(f, mode, v){
+  var F = bt(f);
+  if (mode==="contains") return "| where " + v.map(function(x){return "like(lower("+F+"), "+sq("%"+x.toLowerCase()+"%")+")";}).join(" or ");
+  if (mode==="exact") return "| where " + v.map(function(x){return "lower("+F+") = "+sq(x.toLowerCase());}).join(" or ");
+  if (mode==="num") return "| where " + v.map(function(x){return F+" = "+(parseInt(x,10)||0);}).join(" or ");
+  return "| where " + v.map(function(x){return F+" = "+sq(x);}).join(" or ");
  }
 };
 var EXC = {
  defender: function(f, v){ return "| where not(" + f + " in~ (" + v.map(qs).join(", ") + "))"; },
  cortex: function(f, v){ return "| filter lowercase(" + f + ") not in (" + v.map(function(x){return qs(x.toLowerCase());}).join(", ") + ")"; },
- cs: function(f, v){ return "| !in(field=\"" + f + "\", values=[" + v.map(qs).join(", ") + "], ignoreCase=true)"; }
+ cs: function(f, v){ return "| !in(field=\"" + f + "\", values=[" + v.map(qs).join(", ") + "], ignoreCase=true)"; },
+ os: function(f, v){ return "| where not (" + v.map(function(x){return "lower("+bt(f)+") = "+sq(x.toLowerCase());}).join(" or ") + ")"; }
 };
 var RX = {
  defender: function(f, r){ return "| where " + f + " matches regex @\"(?i)" + r + "\""; },
  cortex: function(f, r){ return "| filter " + f + " ~= \"(?i)" + r + "\""; },
- cs: function(f, r){ return "| " + f + "=/" + csrx(r) + "/i"; }
+ cs: function(f, r){ return "| " + f + "=/" + csrx(r) + "/i"; },
+ os: function(f, r){ var anch = r.charAt(0)==="^" && r.slice(-1)==="$"; var p = anch ? r : ".*(?:" + r + ").*"; return "| regex " + bt(f) + " = \"(?i)" + p.replace(/\\/g,"\\\\").replace(/"/g,'\\"') + "\""; }
 };
 function hashCond(p, hmap, vals){
   var byT = {md5:[],sha1:[],sha256:[]}; vals.forEach(function(h){ byT[hashType(h)].push(h.toLowerCase()); });
@@ -490,28 +635,31 @@ function hashCond(p, hmap, vals){
     var f = hmap[t]; if (!f){ skipped.push(t.toUpperCase()); return; }
     if (p==="defender") parts.push(f + " in~ (" + byT[t].map(qs).join(", ") + ")");
     else if (p==="cortex") parts.push("lowercase(" + f + ") in (" + byT[t].map(qs).join(", ") + ")");
+    else if (p==="os") parts.push(byT[t].map(function(h){ return "lower(" + bt(f) + ") = " + sq(h); }).join(" or "));
     else parts.push(f + "=/^(" + byT[t].join("|") + ")$/i");
   });
   var out = [];
-  if (parts.length) out.push((p==="defender"?"| where ":p==="cortex"?"| filter ":"| ") + parts.join(" or "));
+  if (parts.length) out.push((p==="defender"||p==="os"?"| where ":p==="cortex"?"| filter ":"| ") + parts.join(" or "));
   if (skipped.length) out.push("// " + skipped.join(", ") + " hashes are not on this event in " + PNAME[p]);
   return out;
 }
-var PNAME = {defender:"Defender", cortex:"Cortex", cs:"CrowdStrike"};
-var LANG = {defender:"KQL", cortex:"XQL", cs:"CQL"};
+var PNAME = {defender:"Defender", cortex:"Cortex", cs:"CrowdStrike", os:"OpenSearch"};
+var LANG = {defender:"KQL", cortex:"XQL", cs:"CQL", os:"PPL"};
 var HUNTF = {defender:{proc:"FileName",cmd:"ProcessCommandLine",parent:"InitiatingProcessFileName"},
              cortex:{proc:"action_process_image_name",cmd:"action_process_image_command_line",parent:"actor_process_image_name"},
-             cs:{proc:"FileName",cmd:"CommandLine",parent:"ParentBaseFileName"}};
+             cs:{proc:"FileName",cmd:"CommandLine",parent:"ParentBaseFileName"},
+             os:{proc:"process.name",cmd:"process.command_line",parent:"process.parent.name"}};
 
 /* ---------- settings ---------- */
-var ENV_IDS = ["env-lookback","env-limit","env-tcol","env-dataset","env-csos","env-exhost","env-exuser","env-exproc"];
+var ENV_IDS = ["env-lookback","env-limit","env-tcol","env-dataset","env-csos","env-osidx","env-exhost","env-exuser","env-exproc"];
 function loadEnv(){ var e = store.get("env", {}); ENV_IDS.forEach(function(id){ if (e[id] !== undefined) $(id).value = e[id]; }); }
 function saveEnv(){ var e = {}; ENV_IDS.forEach(function(id){ e[id] = $(id).value; }); store.set("env", e); }
 function env(){ return {lb:$("env-lookback").value, lim:$("env-limit").value, tcol:$("env-tcol").value,
-  ds:($("env-dataset").value.trim()||"xdr_data"), os:$("env-csos").value}; }
+  ds:($("env-dataset").value.trim()||"xdr_data"), os:$("env-csos").value, idx:($("env-osidx").value.trim()||"winlogbeat-*")}; }
 
 /* ---------- state ---------- */
-var state = {tab:"defender", gen:{}, edit:{}, dirty:{defender:false,cortex:false,cs:false}};
+var PLATS = ["defender","cortex","cs","os"];
+var state = {tab:"defender", gen:{}, edit:{}, dirty:{defender:false,cortex:false,cs:false,os:false}, osNotes:[], filled:{}};
 
 /* ---------- query generation ---------- */
 function getVals(k){
@@ -521,17 +669,22 @@ function getVals(k){
 }
 function build(p){
   var sc = SCEN[$("scenario").value], s = SRC[p][sc.src], E = env(), L = [];
-  var failed = sc.logon && $("failedonly").checked;
+  var failed = sc.logon && ($("failedonly").checked || !!sc.failed);
   var exact = $("exacthost").checked;
   var base = (failed && s.failedBase) ? s.failedBase : s.base;
 
   if (sc.hunt) L.push("// [" + sc.n + "] " + sc.label + "   MITRE " + sc.mitre);
+  if (sc.isThreat) L.push("// " + sc.threat + " [" + sc.n + "] " + sc.label + "   MITRE " + sc.mitre);
   if (p==="defender"){
     L.push(base[0]); L.push("| where " + E.tcol + " > ago(" + E.lb + ")");
     base.slice(1).forEach(function(x){ L.push(x); });
     if (failed && s.failed) L.push(s.failed);
   } else if (p==="cortex"){
     L.push("config timeframe = " + E.lb); L.push("| dataset = " + E.ds);
+    base.forEach(function(x){ L.push(x); });
+  } else if (p==="os"){
+    L.push("source = " + E.idx);
+    L.push("| where `@timestamp` >= DATE_SUB(NOW(), INTERVAL " + ivl(E.lb) + ")");
     base.forEach(function(x){ L.push(x); });
   } else {
     L.push("// Time range: set the picker to the last " + E.lb);
@@ -542,6 +695,13 @@ function build(p){
 
   if (sc.hunt){
     ["parent","proc","cmd"].forEach(function(k){ if (sc[k]) L.push(RX[p](HUNTF[p][k], sc[k])); });
+  }
+  if (sc.rx){
+    Object.keys(sc.rx).forEach(function(k){
+      var m = s.f[k];
+      if (typeof m !== "string"){ L.push("// Skipped the " + k + " pattern: not on this event in " + PNAME[p]); return; }
+      L.push(RX[p](m, sc.rx[k]));
+    });
   }
 
   sc.fields.forEach(function(k){
@@ -575,6 +735,9 @@ function build(p){
     } else if (p==="cortex"){
       L.push("| comp count() as Events, min(_time) as FirstSeen, max(_time) as LastSeen by " + gf);
       L.push("| sort desc Events");
+    } else if (p==="os"){
+      L.push("| stats count() as Events, min(`@timestamp`) as FirstSeen, max(`@timestamp`) as LastSeen by " + bt(gf));
+      L.push("| sort - Events");
     } else {
       L.push("| groupBy([" + gf + "], function=[count(as=Events), min(@timestamp, as=FirstSeen), max(@timestamp, as=LastSeen)])");
       L.push("| sort(Events, order=desc)");
@@ -586,9 +749,16 @@ function build(p){
       L.push("| sort by " + E.tcol + " desc"); L.push("| take " + E.lim);
     } else if (p==="cortex"){
       L.push("| fields " + s.proj.join(", ")); L.push("| sort desc _time"); L.push("| limit " + E.lim);
+    } else if (p==="os"){
+      L.push("| fields " + s.proj.map(bt).join(", ")); L.push("| sort - `@timestamp`"); L.push("| head " + E.lim);
     } else {
       L.push("| table([" + s.proj.join(", ") + "], limit=" + E.lim + ", sortby=@timestamp, order=desc)");
     }
+  }
+  if (p==="os"){
+    /* PPL has no line comments: move notes to the writing suggestions */
+    state.osNotes = L.filter(function(x){ return /^\/\//.test(x); });
+    L = L.filter(function(x){ return !/^\/\//.test(x); });
   }
   return L.join("\n");
 }
@@ -597,6 +767,8 @@ function build(p){
 function fillScenarios(){
   var sel = $("scenario"), h = '<optgroup label="Pivot on an entity">';
   PIVOTS.forEach(function(s){ h += '<option value="' + s.id + '">' + s.label + '</option>'; });
+  h += '</optgroup><optgroup label="Latest threats (Dec 2026)">';
+  THREATS.forEach(function(s){ h += '<option value="' + s.id + '">' + s.threat + ' · ' + s.label + '</option>'; });
   h += '</optgroup><optgroup label="Hunts from the top-50 library">';
   HUNTS.forEach(function(s){ h += '<option value="' + s.id + '">[' + s.n + '] ' + s.label + '</option>'; });
   sel.innerHTML = h + '</optgroup>';
@@ -615,12 +787,23 @@ function onScenario(){
   document.querySelectorAll("#entities > div").forEach(function(d){ d.hidden = sc.fields.indexOf(d.getAttribute("data-key")) < 0; });
   var note = sc.note || "";
   if (sc.hunt) note = "Detection from the library, MITRE " + sc.mitre + ". Leave entities empty to hunt everywhere, or scope to a host or user. " + note;
+  if (sc.isThreat) note = sc.threat + " · MITRE " + sc.mitre + ". " + note + " The highlighted box is the value that pins this attack; leave it empty to sweep for the pattern.";
+  if (sc.isThreat && !$("example-pill").hidden) setExample(false);
+  Object.keys(state.filled).forEach(function(k){ var el = $("f-" + k); if (el && el.value === state.filled[k]) el.value = ""; });
+  state.filled = {};
+  FKEYS.forEach(function(k){
+    var d = document.querySelector('#entities > div[data-key="' + k + '"]'), lb = d.querySelector("label"), inp = d.querySelector("input");
+    lb.textContent = (sc.labels && sc.labels[k]) || FIELDS[k].label;
+    inp.placeholder = (sc.ph && sc.ph[k]) || FIELDS[k].ph;
+    d.classList.toggle("keyfield", !!sc.key && sc.key === k);
+    if (sc.fill && sc.fill[k] && !inp.value.trim()){ inp.value = sc.fill[k]; state.filled[k] = sc.fill[k]; $("example-pill").hidden = true; }
+  });
   $("scen-note").innerHTML = "";
   $("scen-note").textContent = note;
   $("failed-wrap").hidden = !sc.logon;
   var opts = '<option value="">Raw events</option>';
   ["host","user","proc","parent","ip","port","domain","file","regkey"].forEach(function(k){
-    var any = ["defender","cortex","cs"].some(function(p){ return typeof SRC[p][sc.src].f[k] === "string"; });
+    var any = PLATS.some(function(p){ return typeof SRC[p][sc.src].f[k] === "string"; });
     if (any) opts += '<option value="' + k + '">Count per ' + (FIELDS[k].label.replace(/ contains$/,"").toLowerCase()) + '</option>';
   });
   $("groupby").innerHTML = opts;
@@ -631,13 +814,13 @@ function onScenario(){
 /* ---------- render ---------- */
 function regen(force){
   var changed = false;
-  ["defender","cortex","cs"].forEach(function(p){
+  PLATS.forEach(function(p){
     var g = build(p);
     if (state.gen[p] !== g) changed = true;
     state.gen[p] = g;
     if (force || !state.dirty[p]){ state.edit[p] = g; state.dirty[p] = false; }
   });
-  $("banner").hidden = !["defender","cortex","cs"].some(function(p){ return state.dirty[p] && state.edit[p] !== state.gen[p]; });
+  $("banner").hidden = !PLATS.some(function(p){ return state.dirty[p] && state.edit[p] !== state.gen[p]; });
   render();
 }
 function render(){
@@ -646,13 +829,13 @@ function render(){
   $("single").hidden = t==="all"; $("allview").hidden = t!=="all";
   if (t==="all"){
     var h = "";
-    ["defender","cortex","cs"].forEach(function(p){
-      h += '<div class="allcard"><div class="allhead"><span><i class="dot d-' + (p==="defender"?"def":p==="cortex"?"cor":"cs") + '"></i>' + PNAME[p] + ' · ' + LANG[p] +
+    PLATS.forEach(function(p){
+      h += '<div class="allcard"><div class="allhead"><span><i class="dot d-' + (p==="defender"?"def":p==="cortex"?"cor":p==="os"?"os":"cs") + '"></i>' + PNAME[p] + ' · ' + LANG[p] +
            '</span><button data-copy="' + p + '">Copy</button></div><pre></pre></div>';
     });
     $("allcards").innerHTML = h;
     var pres = $("allcards").querySelectorAll("pre");
-    ["defender","cortex","cs"].forEach(function(p,i){ pres[i].textContent = state.edit[p]; });
+    PLATS.forEach(function(p,i){ pres[i].textContent = state.edit[p]; });
     return;
   }
   var ed = $("editor");
@@ -677,7 +860,8 @@ function copyText(txt, toastEl){
 var STAGES = {
  defender:["| where ","| project ","| extend ","| summarize count() by ","| join kind=inner (",") on ","| sort by ","| take 100","| distinct ","| top 20 by ","| project-away ","| mv-expand "],
  cortex:["| filter ","| fields ","| alter ","| comp count() as Events by ","| join type=inner (",") as j j.","| sort desc ","| limit 100","| dedup ","| union ","| bin _time span = 1h"],
- cs:["| groupBy([], function=count())","| table([])","| in(field=\"\", values=[])","| !in(field=\"\", values=[])","| join({}, field=, key=)","| eval ","| regex(\"\", field=)","| sort(field, order=desc)","| head(100)","| case { ; * }","| timeChart(function=count())"]
+ cs:["| groupBy([], function=count())","| table([])","| in(field=\"\", values=[])","| !in(field=\"\", values=[])","| join({}, field=, key=)","| eval ","| regex(\"\", field=)","| sort(field, order=desc)","| head(100)","| case { ; * }","| timeChart(function=count())"],
+ os:["| where ","| fields ","| eval ","| stats count() by ","| sort - ","| head 100","| dedup ","| top 10 ","| rare ","| rename "," as ","| regex `` = \"(?i).*.*\""]
 };
 var KW = {
  defender:["DeviceProcessEvents","DeviceNetworkEvents","DeviceFileEvents","DeviceLogonEvents","DeviceRegistryEvents","DeviceEvents","DeviceImageLoadEvents","DeviceInfo","DeviceNetworkInfo","EmailEvents","EmailUrlInfo","EmailAttachmentInfo","UrlClickEvents","IdentityLogonEvents","IdentityDirectoryEvents","IdentityQueryEvents","CloudAppEvents","AlertInfo","AlertEvidence","SigninLogs","SecurityEvent","AuditLogs",
@@ -688,7 +872,9 @@ var KW = {
   "causality_actor_process_image_name","causality_actor_process_command_line","actor_process_command_line","actor_process_image_path","action_process_image_path","action_process_username","os_actor_process_image_name","agent_id","agent_ip_addresses","action_local_ip","action_country","dns_query_name","action_file_extension"],
  cs:["#event_simpleName","ProcessRollup2","SyntheticProcessRollup2","NetworkConnectIP4","NetworkListenIP4","DnsRequest","UserLogon","UserLogonFailed2","AsepValueUpdate","RegGenericValueUpdate","NewExecutableWritten","PeFileWritten","ScheduledTaskRegistered","ServiceStarted","event_platform","aid","cid",
   "groupBy()","table()","in()","join()","selfJoinFilter()","defineTable()","eval","regex()","head()","tail()","sort()","count()","min()","max()","collect()","formatTime()","cidr()","ipLocation()","case","test()","timeChart()","bucket()","rename()","drop()","select()","ignoreCase=true",
-  "ImageFileName","ParentBaseFileName","GrandParentBaseFileName","TargetProcessId","ParentProcessId","ContextProcessId","RawProcessId","CommandLine","UserSid","LogonType","LocalAddressIP4","RemoteAddressIP4","RemotePort","DomainName","TargetFileName","RegObjectName","RegValueName","SHA256HashData","MD5HashData"]
+  "ImageFileName","ParentBaseFileName","GrandParentBaseFileName","TargetProcessId","ParentProcessId","ContextProcessId","RawProcessId","CommandLine","UserSid","LogonType","LocalAddressIP4","RemoteAddressIP4","RemotePort","DomainName","TargetFileName","RegObjectName","RegValueName","SHA256HashData","MD5HashData"],
+ os:["source","where","fields","eval","stats","count()","distinct_count()","min()","max()","avg()","by","span()","sort","head","dedup","top","rare","rename","regex","like()","lower()","isnull()","isnotnull()","DATE_SUB()","NOW()","INTERVAL","HOUR","DAY","winlogbeat-*",
+  "`@timestamp`","`event.code`","`event.action`","`event.category`","`winlog.channel`","`winlog.event_id`","`winlog.event_data.LogonType`","`winlog.event_data.SubStatus`","`winlog.event_data.TargetUserName`","`winlog.event_data.ServiceFileName`","`host.name`","`user.name`","`user.domain`","`process.name`","`process.executable`","`process.command_line`","`process.parent.name`","`process.parent.command_line`","`process.pid`","`process.hash.sha256`","`source.ip`","`destination.ip`","`destination.port`","`destination.domain`","`dns.question.name`","`file.name`","`file.path`","`registry.path`","`registry.data.strings`"]
 };
 function vocab(p){
   var v = KW[p].slice();
@@ -700,7 +886,7 @@ function vocab(p){
   if (p==="defender") v.push("Timestamp","TimeGenerated");
   return uniq(v);
 }
-var VOC = {defender:vocab("defender"), cortex:vocab("cortex"), cs:vocab("cs")};
+var VOC = {defender:vocab("defender"), cortex:vocab("cortex"), cs:vocab("cs"), os:vocab("os")};
 var cur = {prefix:"", list:[], stage:false};
 function caretInfo(){
   var ed = $("editor"), pos = ed.selectionStart, before = ed.value.slice(0,pos);
@@ -710,7 +896,7 @@ function caretInfo(){
 function suggest(){
   var t = state.tab; if (t==="all") return;
   var c = caretInfo(), box = $("sugg"), list = [], stage = false;
-  var m = c.before.match(/[A-Za-z_#@][\w.#@~!-]*$/);
+  var m = c.before.match(/[A-Za-z_#@`][\w.#@~!`-]*$/);
   if (/^\s*\|?\s*$/.test(c.line) && document.activeElement === $("editor")){
     list = STAGES[t]; stage = true; cur.prefix = c.line;
   } else if (m && m[0].length >= 2){
@@ -751,7 +937,7 @@ function renderFields(){
   var box = $("fieldchips"); box.innerHTML = "";
   uniq(list).forEach(function(f){
     var b = document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=f;
-    b.addEventListener("click", function(){ insertAtCaret(f); });
+    b.addEventListener("click", function(){ insertAtCaret(p==="os" ? bt(f) : f); });
     box.appendChild(b);
   });
 }
@@ -775,6 +961,15 @@ function lint(){
     if (/[^!<>~=]=\s*"[^"]*"/.test(body.replace(/config[^\n]*/g,""))) T("<b>Case.</b> <code>=</code> on strings is case-sensitive. Wrap the field in <code>lowercase()</code> or use <code>~=</code> with <code>(?i)</code>.");
     if (!/\b(limit|comp)\b/.test(body)) T("<b>Volume.</b> Add <code>| limit 500</code> or a <code>comp</code> stage.");
     if (/\bjoin\b/.test(body)) T("<b>Join.</b> Name the right side with <code>as</code> and reference its fields with that prefix.");
+  } else if (p==="os"){
+    (state.osNotes || []).forEach(function(n){ var s = n.replace(/^\/\/\s*/,""); if (/Skipped|skipped|not on this event|not available/.test(s)) W("<b>Skipped input.</b> " + esc(s)); else T("<b>Note.</b> " + esc(s)); });
+    if (!/^\s*source\s*=/.test(body)) W("<b>No source.</b> PPL starts with <code>source = winlogbeat-*</code> (your index pattern).");
+    if (!/DATE_SUB|`@timestamp`\s*>/.test(body)) T("<b>Time.</b> No time filter: the whole index is scanned. Add <code>| where `@timestamp` &gt;= DATE_SUB(NOW(), INTERVAL 24 HOUR)</code>.");
+    if (/\|\s*regex\s/.test(body)) T("<b>Version.</b> The <code>regex</code> command needs OpenSearch 3.0 or later. On 2.x, swap it for <code>| where like(lower(`field`), '%text%')</code>.");
+    if (/like\(/.test(body)) T("<b>Case.</b> Values are wrapped in <code>lower()</code> so matches ignore case; <code>%</code> is the wildcard in <code>like()</code>.");
+    if (/[^`]\b(host|user|process|source|destination|file|registry|winlog|event)\.[a-z_]+/.test(body.replace(/`[^`]*`/g,""))) T("<b>Backticks.</b> Wrap dotted ECS field names in backticks: <code>`host.name`</code>.");
+    if (!/\|\s*(head|stats|top|rare)\b/.test(body)) T("<b>Volume.</b> End with <code>| head 500</code> or a <code>stats</code> stage.");
+    T("<b>Fields.</b> Names follow ECS (Winlogbeat / Elastic Agent). Wazuh indexes use <code>data.win.system.eventID</code> and <code>data.win.eventdata.*</code>: adjust in the editor.");
   } else {
     if (!/#event_simpleName/.test(body)) W("<b>No event filter.</b> Start with <code>#event_simpleName=…</code>; tag filters are what make CQL fast.");
     if (/=\s*"?\*[^\s]/.test(body)) T("<b>Leading wildcard.</b> <code>=*text*</code> scans every value. A regex like <code>Field=/text/i</code> is clearer.");
@@ -826,7 +1021,7 @@ function setExample(on){
 }
 function init(){
   fillScenarios(); buildEntities(); loadEnv();
-  var last = store.get("tab", "defender"); if (["defender","cortex","cs","all"].indexOf(last)>=0) state.tab = last;
+  var last = store.get("tab", "defender"); if (PLATS.concat("all").indexOf(last)>=0) state.tab = last;
   setExample(true);
   $("scenario").value = "process";
   $("scenario").addEventListener("change", onScenario);
@@ -837,7 +1032,7 @@ function init(){
   ENV_IDS.forEach(function(id){ $(id).addEventListener("change", function(){ saveEnv(); regen(false); }); $(id).addEventListener("input", function(){ saveEnv(); regen(false); }); });
   document.querySelectorAll(".tab").forEach(function(b){ b.addEventListener("click", function(){ state.tab = b.getAttribute("data-tab"); store.set("tab", state.tab); render(); }); });
   $("btn-regen").addEventListener("click", function(){ regen(true); });
-  $("btn-reset").addEventListener("click", function(){ var t = state.tab; state.edit[t] = state.gen[t]; state.dirty[t] = false; $("banner").hidden = !["defender","cortex","cs"].some(function(p){ return state.dirty[p] && state.edit[p] !== state.gen[p]; }); render(); });
+  $("btn-reset").addEventListener("click", function(){ var t = state.tab; state.edit[t] = state.gen[t]; state.dirty[t] = false; $("banner").hidden = !PLATS.some(function(p){ return state.dirty[p] && state.edit[p] !== state.gen[p]; }); render(); });
   $("btn-copy").addEventListener("click", function(){ copyText($("editor").value, $("toast")); });
   $("allcards").addEventListener("click", function(e){ var b = e.target.closest("[data-copy]"); if (!b) return; var p = b.getAttribute("data-copy"); copyText(state.edit[p], null); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy"; }, 1500); });
   $("btn-clear").addEventListener("click", function(){ setExample(false); regen(false); });
@@ -859,8 +1054,457 @@ function init(){
   });
   onScenario();
 }
+/* ---------- Event ID lookup ---------- */
+var KC = [["recon","Recon","Reconnaissance"],["weap","Weaponize","Weaponization"],["deliv","Delivery","Delivery"],["expl","Exploit","Exploitation"],["inst","Install","Installation: persistence, privilege, evasion"],["c2","C2","Command and Control"],["act","Actions","Actions on Objectives: credentials, lateral movement, exfiltration, impact"]];
+/* id: [name, tactic, previous moves, next moves] -- typical attacker paths, not a fixed order */
+var TECH = {
+ "T1566":["Phishing","Initial Access",[],["T1204","T1204.004","T1059.001"]],
+ "T1190":["Exploit Public-Facing Application","Initial Access",[],["T1505.003","T1059.003","T1078"]],
+ "T1204.004":["User Execution: Malicious Copy and Paste (ClickFix)","Execution",["T1566"],["T1059.001","T1105","T1547.001"]],
+ "T1505.003":["Server Software Component: Web Shell","Persistence",["T1190"],["T1059.003","T1003.001","T1087.002"]],
+ "T1505.001":["Server Software Component: SQL Stored Procedures","Persistence",["T1190"],["T1059.003","T1105"]],
+ "T1572":["Protocol Tunneling","Command and Control",["T1105","T1003.001"],["T1041","T1021.001"]],
+ "T1200":["Hardware Additions","Initial Access",[],["T1204","T1052.001"]],
+ "T1133":["External Remote Services","Initial Access",["T1110","T1078"],["T1021.001","T1087.002"]],
+ "T1078":["Valid Accounts","Initial Access / Persistence / Privilege Escalation",["T1110","T1003.001","T1566"],["T1021.001","T1021.002","T1087.002","T1069.002"]],
+ "T1078.002":["Valid Accounts: Domain Accounts","Persistence / Privilege Escalation",["T1003.001","T1558.003","T1110.003"],["T1021.002","T1003.006","T1484.001"]],
+ "T1204":["User Execution","Execution",["T1566"],["T1059.001","T1105","T1547.001"]],
+ "T1059":["Command and Scripting Interpreter","Execution",["T1204","T1566","T1021.002"],["T1105","T1082","T1547.001"]],
+ "T1059.001":["PowerShell","Execution",["T1204","T1047","T1021.006"],["T1105","T1027","T1003.001","T1087.002"]],
+ "T1059.003":["Windows Command Shell","Execution",["T1204","T1569.002"],["T1082","T1105","T1053.005"]],
+ "T1047":["Windows Management Instrumentation","Execution",["T1078.002","T1550.002"],["T1059.001","T1546.003","T1490"]],
+ "T1569.002":["System Services: Service Execution","Execution",["T1021.002","T1543.003"],["T1003.001","T1059.003"]],
+ "T1559":["Inter-Process Communication (named pipes)","Execution",["T1055","T1569.002"],["T1021.002","T1071"]],
+ "T1053.005":["Scheduled Task","Execution / Persistence",["T1021.002","T1105","T1059.003"],["T1071","T1486"]],
+ "T1543.003":["Create or Modify System Process: Windows Service","Persistence / Privilege Escalation",["T1021.002","T1105"],["T1569.002","T1071"]],
+ "T1547.001":["Registry Run Keys / Startup Folder","Persistence",["T1204","T1105"],["T1071","T1082"]],
+ "T1546.003":["Event Triggered Execution: WMI Event Subscription","Persistence",["T1047","T1059.001"],["T1071","T1059.001"]],
+ "T1197":["BITS Jobs","Defense Evasion / Persistence",["T1059.003","T1204"],["T1105","T1543.003"]],
+ "T1574":["Hijack Execution Flow (DLL side-loading)","Persistence / Defense Evasion",["T1105","T1204"],["T1071","T1055"]],
+ "T1098":["Account Manipulation","Persistence / Privilege Escalation",["T1078.002","T1003.006"],["T1021.001","T1484.001","T1078"]],
+ "T1136.001":["Create Account: Local Account","Persistence",["T1078","T1068"],["T1098","T1021.001"]],
+ "T1136.002":["Create Account: Domain Account","Persistence",["T1078.002"],["T1098","T1021.002"]],
+ "T1068":["Exploitation for Privilege Escalation","Privilege Escalation",["T1059","T1105"],["T1562.001","T1003.001"]],
+ "T1134":["Access Token Manipulation","Privilege Escalation / Defense Evasion",["T1078","T1068"],["T1003.001","T1543.003"]],
+ "T1484.001":["Domain Policy Modification: Group Policy","Defense Evasion / Privilege Escalation",["T1078.002","T1098"],["T1053.005","T1562.001","T1486"]],
+ "T1055":["Process Injection","Defense Evasion / Privilege Escalation",["T1105","T1059.001"],["T1003.001","T1071"]],
+ "T1055.012":["Process Hollowing","Defense Evasion / Privilege Escalation",["T1105","T1204"],["T1071","T1003.001"]],
+ "T1036":["Masquerading","Defense Evasion",["T1105"],["T1055","T1071"]],
+ "T1027":["Obfuscated Files or Information","Defense Evasion",["T1566","T1059.001"],["T1105","T1055"]],
+ "T1112":["Modify Registry","Defense Evasion",["T1059","T1078"],["T1562.001","T1547.001"]],
+ "T1006":["Direct Volume Access","Defense Evasion",["T1078","T1068"],["T1003.002","T1003.003"]],
+ "T1564.004":["Hide Artifacts: NTFS File Attributes (ADS)","Defense Evasion",["T1105"],["T1059.001","T1547.001"]],
+ "T1562.001":["Impair Defenses: Disable or Modify Tools","Defense Evasion",["T1078","T1068"],["T1003.001","T1486","T1105"]],
+ "T1562.002":["Impair Defenses: Disable Windows Event Logging","Defense Evasion",["T1078.002","T1134"],["T1003.001","T1070.001"]],
+ "T1562.004":["Impair Defenses: Disable or Modify System Firewall","Defense Evasion",["T1078"],["T1021.001","T1071"]],
+ "T1562.006":["Impair Defenses: Indicator Blocking","Defense Evasion",["T1078","T1068"],["T1003.001","T1055"]],
+ "T1562.010":["Impair Defenses: Downgrade Attack","Defense Evasion",["T1059.001"],["T1105","T1003.001"]],
+ "T1070.001":["Indicator Removal: Clear Windows Event Logs","Defense Evasion",["T1003.001","T1021.002","T1486"],["T1486","T1041"]],
+ "T1070.004":["Indicator Removal: File Deletion","Defense Evasion",["T1105","T1041"],["T1070.001"]],
+ "T1070.006":["Indicator Removal: Timestomp","Defense Evasion",["T1105","T1543.003"],["T1071"]],
+ "T1110":["Brute Force","Credential Access",["T1087.002","T1133"],["T1078","T1021.001"]],
+ "T1110.003":["Brute Force: Password Spraying","Credential Access",["T1087.002"],["T1078.002","T1133"]],
+ "T1003.001":["OS Credential Dumping: LSASS Memory","Credential Access",["T1134","T1105","T1069.001"],["T1550.002","T1021.002","T1078.002"]],
+ "T1003.002":["OS Credential Dumping: SAM","Credential Access",["T1078","T1134"],["T1550.002","T1021.002"]],
+ "T1003.003":["OS Credential Dumping: NTDS","Credential Access",["T1078.002","T1021.002"],["T1550.002","T1486","T1041"]],
+ "T1003.006":["OS Credential Dumping: DCSync","Credential Access",["T1078.002","T1098"],["T1558.001","T1550.002","T1484.001"]],
+ "T1558.001":["Steal or Forge Kerberos Tickets: Golden Ticket","Credential Access",["T1003.006"],["T1550.003","T1021.002"]],
+ "T1558.003":["Steal or Forge Kerberos Tickets: Kerberoasting","Credential Access",["T1087.002"],["T1078.002","T1021.002"]],
+ "T1558.004":["Steal or Forge Kerberos Tickets: AS-REP Roasting","Credential Access",["T1087.002"],["T1078.002"]],
+ "T1555.004":["Credentials from Password Stores: Windows Credential Manager","Credential Access",["T1078","T1059.001"],["T1021.001","T1078"]],
+ "T1649":["Steal or Forge Authentication Certificates","Credential Access",["T1087.002","T1078"],["T1550.003","T1078.002"]],
+ "T1082":["System Information Discovery","Discovery",["T1059.003","T1059.001"],["T1087.002","T1069.001","T1018"]],
+ "T1018":["Remote System Discovery","Discovery",["T1082","T1087.002"],["T1021.002","T1021.001"]],
+ "T1087.002":["Account Discovery: Domain Account","Discovery",["T1082","T1078"],["T1558.003","T1110.003","T1069.002"]],
+ "T1069.001":["Permission Groups Discovery: Local Groups","Discovery",["T1078","T1082"],["T1003.001","T1136.001","T1021.002"]],
+ "T1069.002":["Permission Groups Discovery: Domain Groups","Discovery",["T1087.002"],["T1558.003","T1003.006","T1021.002"]],
+ "T1021.001":["Remote Services: RDP","Lateral Movement",["T1078","T1555.004","T1110"],["T1059.003","T1219","T1005"]],
+ "T1021.002":["Remote Services: SMB / Admin Shares","Lateral Movement",["T1550.002","T1078.002","T1003.001"],["T1569.002","T1543.003","T1053.005"]],
+ "T1021.006":["Remote Services: WinRM","Lateral Movement",["T1078.002","T1550.003"],["T1059.001","T1003.001"]],
+ "T1550.002":["Use Alternate Authentication Material: Pass the Hash","Lateral Movement / Defense Evasion",["T1003.001","T1003.002"],["T1021.002","T1569.002","T1047"]],
+ "T1550.003":["Use Alternate Authentication Material: Pass the Ticket","Lateral Movement / Defense Evasion",["T1003.001","T1558.001"],["T1021.002","T1021.006"]],
+ "T1005":["Data from Local System","Collection",["T1082","T1078"],["T1041","T1567"]],
+ "T1115":["Clipboard Data","Collection",["T1055","T1105"],["T1041"]],
+ "T1105":["Ingress Tool Transfer","Command and Control",["T1059.001","T1197"],["T1543.003","T1053.005","T1055","T1003.001"]],
+ "T1071":["Application Layer Protocol","Command and Control",["T1105","T1055","T1547.001"],["T1082","T1041"]],
+ "T1071.004":["Application Layer Protocol: DNS","Command and Control",["T1105","T1204"],["T1041","T1082"]],
+ "T1219":["Remote Access Software","Command and Control",["T1021.001","T1105"],["T1005","T1041"]],
+ "T1041":["Exfiltration Over C2 Channel","Exfiltration",["T1005","T1071"],["T1486","T1070.001"]],
+ "T1567":["Exfiltration Over Web Service","Exfiltration",["T1005","T1105"],["T1486"]],
+ "T1052.001":["Exfiltration over USB","Exfiltration",["T1005","T1200"],[]],
+ "T1531":["Account Access Removal","Impact",["T1078.002","T1486"],["T1486","T1490"]],
+ "T1490":["Inhibit System Recovery","Impact",["T1078.002","T1047"],["T1486"]],
+ "T1486":["Data Encrypted for Impact","Impact",["T1490","T1562.001","T1484.001"],[]],
+ "T1529":["System Shutdown/Reboot","Impact",["T1486","T1490"],[]]
+};
+var LOGS = {
+ Security:["Security log","Security"],
+ Sysmon:["Sysmon","Microsoft-Windows-Sysmon/Operational"],
+ System:["System log","System"],
+ PowerShell:["PowerShell log","Microsoft-Windows-PowerShell/Operational"],
+ Defender:["Defender log","Microsoft-Windows-Windows Defender/Operational"],
+ Tasks:["Task Scheduler log","Microsoft-Windows-TaskScheduler/Operational"],
+ WMI:["WMI-Activity log","Microsoft-Windows-WMI-Activity/Operational"],
+ RDP:["RDP / Terminal Services","Microsoft-Windows-TerminalServices-LocalSessionManager/Operational"],
+ BITS:["BITS-Client log","Microsoft-Windows-Bits-Client/Operational"],
+ WinRM:["WinRM log","Microsoft-Windows-WinRM/Operational"],
+ AppLocker:["AppLocker log","Microsoft-Windows-AppLocker/EXE and DLL"]
+};
+/* [log, id, name, kill chain, MITRE, attacks, what it means, what to check, usually benign when, channel override] */
+var EVRAW = [
+ ["Security",4624,"An account successfully logged on","expl act","T1078 T1021.001 T1021.002 T1550.002","Valid account abuse|Lateral movement|Pass-the-hash|RDP from an unusual source",
+  "A logon succeeded. Logon Type says how: 2 interactive, 3 network (SMB, PsExec), 4 batch, 5 service, 7 unlock, 8 cleartext network, 9 new credentials (runas /netonly, pass-the-hash tools), 10 RDP, 11 cached.",
+  "LogonType, TargetUserName, IpAddress, WorkstationName. LogonType 9 with LogonProcessName seclogo is the classic pass-the-hash pattern. NTLM (AuthenticationPackageName) in a Kerberos domain is worth a look. First-time user-to-host pairs.",
+  "Service accounts, scanners, backup jobs, users mapping drives."],
+ ["Security",4625,"An account failed to log on","expl","T1110 T1110.003","Brute force|Password spraying|Credential stuffing",
+  "A logon failed. Status / SubStatus give the reason: 0xC000006A wrong password, 0xC0000064 user does not exist, 0xC0000234 locked out, 0xC0000072 disabled, 0xC000006F outside allowed hours, 0xC0000071 password expired.",
+  "Count per IpAddress and per TargetUserName. One source and many users = spraying. Many attempts on one user = brute force. LogonType 3 or 10 from public IPs = exposed SMB or RDP. A 4624 from the same source right after = it worked.",
+  "Typos, stale saved passwords on phones or mapped drives, service accounts with expired passwords."],
+ ["Security",4634,"An account was logged off","","","Context only",
+  "Session ended. Pair with 4624 on TargetLogonId to get the session length.","",""],
+ ["Security",4647,"User initiated logoff","","","Context only","Interactive user signed out. Same use as 4634.","",""],
+ ["Security",4648,"A logon was attempted using explicit credentials","act","T1078 T1021.002 T1550.002","Lateral movement|Use of stolen credentials",
+  "A process used credentials other than those of the logged-on user: runas, net use /user, PsExec -u, scheduled tasks.",
+  "SubjectUserName vs TargetUserName, TargetServerName, ProcessName. A workstation user suddenly supplying admin credentials to many servers = lateral movement.",
+  "Admins using runas, mapped drives with alternate credentials."],
+ ["Security",4656,"A handle to an object was requested","act","T1003.001 T1005","LSASS access|Sensitive file access",
+  "Needs object-access auditing (SACL). A process asked for access to a file, registry key or process.",
+  "ObjectName lsass.exe with AccessMask 0x1010 or 0x1410 = credential dumping. Access to sensitive files or shares by unusual processes.",
+  "AV and EDR agents scanning LSASS."],
+ ["Security",4663,"An attempt was made to access an object","act","T1005 T1486","Data access|Ransomware file activity|Data staging",
+  "Actual access on an audited file, folder or registry key.",
+  "ObjectName, AccessMask (0x2 write, 0x10000 delete), ProcessName. Mass write or delete across many files in minutes = ransomware.",
+  "Backup software, indexing, sync clients."],
+ ["Security",4657,"A registry value was modified","inst","T1547.001 T1112","Persistence via Run keys|Defense evasion via registry",
+  "Needs a registry SACL. A value changed on an audited key.",
+  "ObjectName containing \\CurrentVersion\\Run, \\Services\\, Image File Execution Options, Winlogon, Control\\Lsa.",
+  "Software installs and updates."],
+ ["Security",4662,"An operation was performed on an object (AD)","act","T1003.006 T1087.002","DCSync|AD reconnaissance",
+  "A directory object was accessed. On a domain controller this is where DCSync shows up.",
+  "Properties containing 1131f6aa-9c07-11d1-f79f-00c04fc2dcd2 or 1131f6ad-9c07-11d1-f79f-00c04fc2dcd2 (replication rights) by an account that is NOT a domain controller = DCSync.",
+  "Real DC-to-DC replication, the Entra (Azure AD) Connect sync account."],
+ ["Security",4672,"Special privileges assigned to new logon","inst act","T1078.002 T1134","Privileged account use|Privilege escalation",
+  "The logon received admin-level privileges (SeDebug, SeTcb, SeBackup and others). Follows 4624 for admin logons.",
+  "Accounts that are not admins getting this, or admin logons at odd hours or from odd hosts.",
+  "Every admin and SYSTEM logon. High volume."],
+ ["Security",4688,"A new process has been created","expl inst","T1059 T1059.001 T1059.003 T1082","Malicious execution|LOLBins|Encoded PowerShell|Recon commands",
+  "Process start. The command line appears only if 'Include command line in process creation events' is enabled.",
+  "NewProcessName, CommandLine, ParentProcessName, SubjectUserName, TokenElevationType (%%1937 = elevated). Office or browser spawning shells.",
+  "Everything that runs. Filter on parent and child pairs."],
+ ["Security",4697,"A service was installed in the system","inst act","T1543.003 T1569.002","Persistence via service|PsExec lateral movement|Cobalt Strike or Impacket service exec",
+  "Service install recorded in Security (Security System Extension auditing). Same story as System 7045.",
+  "ServiceFileName with cmd /c, powershell, %COMSPEC%, \\ADMIN$, random names, paths in Temp or ProgramData. PSEXESVC = PsExec.",
+  "Software installs, driver and agent updates."],
+ ["Security",4698,"A scheduled task was created","inst","T1053.005","Persistence|Remote execution via schtasks",
+  "New scheduled task, with its full XML.",
+  "TaskContent Command and Arguments pointing to powershell, cmd, mshta, rundll32, Temp or AppData; RunLevel HighestAvailable; tasks created remotely by an admin account.",
+  "Updaters (Google, Adobe, Office), management tools."],
+ ["Security",4699,"A scheduled task was deleted","act","T1053.005","Cleanup after remote execution",
+  "Task removed. Deleted minutes after 4698 = run-once remote execution and cleanup.","Time gap between 4698 and 4699, and who did both.","Uninstallers."],
+ ["Security",4702,"A scheduled task was updated","inst","T1053.005","Task hijacking",
+  "An existing task changed.","A legitimate task now running a new command or binary.","Software updates."],
+ ["Security",4719,"System audit policy was changed","inst","T1562.002","Blinding the logging",
+  "Someone changed what gets logged.","Success or Failure removed for Logon, Process Creation or Object Access. Often auditpol.exe /clear or /set.","GPO refresh applying the intended policy."],
+ ["Security",4720,"A user account was created","inst","T1136.001 T1136.002","Persistence via new account",
+  "New local or domain account.","SubjectUserName (who created it), TargetUserName, host. Names imitating admins or service accounts. Created outside office hours.","Helpdesk onboarding."],
+ ["Security",4722,"A user account was enabled","inst","T1098","Reviving dormant accounts",
+  "A disabled account was turned back on.","Old or dormant accounts, the built-in Administrator or Guest.","Returning employees."],
+ ["Security",4723,"An attempt was made to change an account's password","inst","T1098","Account takeover",
+  "User changed their own password.","Changes right after a suspicious logon.","Normal password rotation."],
+ ["Security",4724,"An attempt was made to reset an account's password","inst","T1098","Account takeover|Persistence",
+  "Someone reset another account's password.","Resets of privileged or service accounts by accounts that are not helpdesk.","Helpdesk resets."],
+ ["Security",4725,"A user account was disabled","act","T1531","Locking admins out before ransomware",
+  "Account disabled.","Many admin accounts disabled in a short window.","Offboarding."],
+ ["Security",4726,"A user account was deleted","act","T1531 T1070.004","Impact|Covering tracks",
+  "Account deleted.","Deletion of an account created shortly before (attacker cleanup) or of admin accounts.","Offboarding."],
+ ["Security",4728,"Member added to a security-enabled global group","inst","T1098","Privilege escalation|Persistence",
+  "Domain global group membership change.","MemberName and group: Domain Admins, Enterprise Admins, Schema Admins, Backup Operators.","Approved access changes."],
+ ["Security",4732,"Member added to a security-enabled local group","inst","T1098","Privilege escalation|Persistence",
+  "Local or domain-local group membership change.","Group Administrators or Remote Desktop Users on servers, especially added by a non-admin tool.","Approved access changes."],
+ ["Security",4756,"Member added to a security-enabled universal group","inst","T1098","Privilege escalation|Persistence",
+  "Universal group membership change.","Enterprise Admins and other forest-wide privileged groups.","Approved access changes."],
+ ["Security",4738,"A user account was changed","inst","T1098 T1558.004","Account manipulation|Setting up AS-REP roasting",
+  "Account attributes changed.","UserAccountControl: 'Don't require Kerberos preauthentication' (AS-REP roasting set-up), 'Password never expires'; SIDHistory added.","Admin housekeeping."],
+ ["Security",4740,"A user account was locked out","expl","T1110","Brute force|Password spraying",
+  "Too many bad passwords.","Caller Computer Name shows the source. Lockouts across many users at once = spraying.","Stale saved passwords on phones."],
+ ["Security",4741,"A computer account was created","inst","T1136.002 T1098","RBCD / noPac set-up",
+  "New computer object in AD.","Created by a normal user (MachineAccountQuota abuse), random names, followed by delegation changes (5136).","Domain joins by IT."],
+ ["Security",4768,"A Kerberos TGT was requested","expl act","T1558.004 T1110.003 T1087.002","AS-REP roasting|User enumeration|Kerberos password spraying",
+  "Kerberos authentication on a domain controller.",
+  "PreAuthType 0 = no pre-auth = AS-REP roastable. TicketEncryptionType 0x17 (RC4) in an AES domain. Status 0x6 = unknown user (enumeration), 0x12 = disabled or locked.",
+  "Legacy devices that still use RC4."],
+ ["Security",4769,"A Kerberos service ticket was requested","act","T1558.003","Kerberoasting",
+  "Service ticket (TGS) request on a domain controller.",
+  "TicketEncryptionType 0x17 (RC4) + ServiceName not ending in $ + many SPNs requested by one account in a short time = Kerberoasting.",
+  "Legacy apps that need RC4. Very high volume."],
+ ["Security",4771,"Kerberos pre-authentication failed","expl","T1110 T1110.003","Kerberos password spraying|Brute force",
+  "Failed Kerberos logon on a domain controller.",
+  "FailureCode 0x18 = wrong password. Many accounts from one IpAddress = Kerberos spraying; this will not show as 4625 on the DC.","Typos, stale passwords."],
+ ["Security",4776,"The computer attempted to validate credentials (NTLM)","expl act","T1110 T1550.002","NTLM brute force|Pass-the-hash",
+  "NTLM authentication check.",
+  "Error 0xC000006A wrong password, 0xC0000064 unknown user. Workstation field = source. NTLM fan-out to many hosts from one source can mean pass-the-hash.","Legacy apps and NAS devices using NTLM."],
+ ["Security",4778,"A session was reconnected to a Window Station","act","T1021.001","RDP lateral movement",
+  "RDP or Fast User Switching session reconnected.","ClientName and ClientAddress show where the RDP user really is.","Admins reconnecting."],
+ ["Security",4779,"A session was disconnected from a Window Station","act","T1021.001","RDP lateral movement",
+  "RDP session disconnected.","Pair with 4778 and 4624 type 10.",""],
+ ["Security",4794,"An attempt was made to set the DSRM administrator password","inst","T1098","Domain controller persistence",
+  "Directory Services Restore Mode password set on a DC.","Any occurrence outside a planned DC change.","DC build or recovery."],
+ ["Security",4798,"A user's local group membership was enumerated","recon","T1069.001 T1087.002","Internal reconnaissance",
+  "Something listed a user's local groups.","CallerProcessName: net.exe, powershell or unknown binaries. Bursts across many hosts = BloodHound or SharpHound.","Windows itself (explorer, mmc), management agents."],
+ ["Security",4799,"A security-enabled local group membership was enumerated","recon","T1069.001","Internal reconnaissance",
+  "Something listed members of a local group (often Administrators).","CallerProcessName that is not a Windows component, many hosts queried from one source.","Windows components, management agents."],
+ ["Security",4886,"Certificate Services received a certificate request","act","T1649","AD CS abuse (ESC1 and others)",
+  "AD CS got a certificate request.","Requester differs from the subject or SAN; requests for admin UPNs.","Normal autoenrollment."],
+ ["Security",4887,"Certificate Services approved and issued a certificate","act","T1649","AD CS abuse",
+  "A certificate was issued.","Templates that let the requester supply the SAN, certificates issued for privileged accounts to normal users.","Autoenrollment."],
+ ["Security",4946,"A firewall exception rule was added","inst","T1562.004","Opening the firewall",
+  "Windows Firewall rule added.","Rules opening 3389, 445 or 5985 inbound; rules made by netsh or PowerShell; programs in Temp.","Software installs."],
+ ["Security",4950,"A Windows Firewall setting was changed","inst","T1562.004","Disabling the firewall",
+  "Firewall profile setting changed.","Profile turned off.","GPO changes."],
+ ["Security",5136,"A directory service object was modified","inst","T1484.001 T1098","GPO abuse|RBCD|Targeted Kerberoasting",
+  "An AD object attribute changed (needs DS Changes auditing).","gPCFileSysPath or versionNumber on a GPO; msDS-AllowedToActOnBehalfOfOtherIdentity (RBCD); servicePrincipalName added to a user; adminCount.","Admin and GPO work."],
+ ["Security",5140,"A network share object was accessed","act","T1021.002","SMB lateral movement",
+  "A share was opened.","ShareName ADMIN$ or C$ from workstations, IpAddress of the source, first-time host pairs.","Admin tools, deployment, backup."],
+ ["Security",5145,"A network share object was checked for access","act","T1021.002 T1569.002 T1087.002","PsExec|Impacket|Remote service and registry access",
+  "Detailed file share access.","ShareName IPC$ with RelativeTargetName svcctl, PSEXESVC, atsvc, winreg, lsarpc or samr. ADMIN$ with an .exe written = remote service execution.","Very noisy. Filter on RelativeTargetName."],
+ ["Security",5156,"The Windows Filtering Platform allowed a connection","c2","T1071 T1021.002","C2 traffic|Internal fan-out",
+  "A connection was allowed.","Application, DestAddress, DestPort. Unusual processes going out on 443, 53 or high ports; SMB or RDP fan-out inside the network.","Extremely noisy."],
+ ["Security",5157,"The Windows Filtering Platform blocked a connection","c2 recon","T1071 T1018","Scanning|Blocked C2",
+  "A connection was blocked.","Many blocked destinations or ports from one source = scanning.","Misconfigured apps."],
+ ["Security",5379,"Credential Manager credentials were read","act","T1555.004","Credential theft from Credential Manager",
+  "Stored credentials were read.","Processes that are not the user's normal apps, bursts of reads.","Very common from Windows and Office."],
+ ["Security",1102,"The audit log was cleared","act","T1070.001","Covering tracks",
+  "Security log wiped.","SubjectUserName who cleared it. Almost never legitimate on servers.","Rare admin troubleshooting."],
+ ["Security",1100,"The event logging service has shut down","inst","T1562.002","Stopping logging",
+  "Logging stopped.","No 1074 or 6006 around it = not a normal reboot.","Normal reboots."],
+ ["Security",6416,"A new external device was recognized","deliv act","T1200 T1052.001","USB data theft|Rogue hardware",
+  "A new device was plugged in.","DeviceDescription and ClassName (USB mass storage, network adapters), time versus the user's normal pattern.","Normal peripherals."],
+
+ ["System",7045,"A new service was installed","inst act","T1543.003 T1569.002 T1068","PsExec|Cobalt Strike / Impacket service exec|Vulnerable driver (BYOVD)",
+  "A service was registered with the Service Control Manager.",
+  "ImagePath with cmd.exe /c, powershell -enc, \\\\127.0.0.1\\ADMIN$, %COMSPEC%, random 7 to 8 character names, PSEXESVC; ServiceType kernel driver from a user folder.","Installers, drivers, agent updates."],
+ ["System",7040,"Service start type changed","inst","T1562.001 T1543.003","Disabling security services|Persistence",
+  "A service start type changed.","WinDefend, Sense, EventLog or MpsSvc set to disabled; an unknown service set to auto start.","Updates, admin changes."],
+ ["System",7036,"A service entered the running or stopped state","inst act","T1562.001 T1569.002","Security service stopped|PsExec running",
+  "Service state change.","WinDefend, Sense, MpsSvc, EventLog or Sysmon stopping; PSEXESVC running.","Very noisy."],
+ ["System",7034,"A service terminated unexpectedly","inst","T1562.001","Security agent killed",
+  "A service crashed.","Security agents crashing, possibly killed by attacker tooling.","Buggy software."],
+ ["System",104,"The System log was cleared","act","T1070.001","Covering tracks","A log was wiped (this event names which one).","Who cleared it and which log.","Rare admin troubleshooting."],
+ ["System",1074,"System shutdown or restart initiated","act","T1529","Reboot after encryption|Reboot into Safe Mode",
+  "A process or user started a shutdown or restart.","Initiating process and user; mass reboots across hosts; bcdedit safeboot changes just before.","Patching, users restarting."],
+
+ ["PowerShell",4103,"Module logging: pipeline execution","expl","T1059.001","Malicious PowerShell",
+  "Commands and parameters run through PowerShell modules.","CommandInvocation lines with Invoke-WebRequest, Add-MpPreference, New-Object Net.WebClient.","Admin scripts, management agents."],
+ ["PowerShell",4104,"Script block logged","expl inst","T1059.001 T1027 T1105","Malicious PowerShell|Obfuscation|Download cradles|AMSI bypass",
+  "The decoded script text PowerShell actually ran. Level Warning = PowerShell itself flagged it as suspicious.",
+  "ScriptBlockText with FromBase64String, IEX, DownloadString, Net.WebClient, amsiInitFailed, Invoke-Mimikatz, Reflection.Assembly Load. Scripts split across several 4104s share a ScriptBlockId.","Admin scripts, Intune, SCCM."],
+ ["PowerShell",400,"PowerShell engine started","expl","T1059.001 T1562.010","PowerShell downgrade attack",
+  "Engine state changed to Available (Windows PowerShell log).","EngineVersion 2.0 = downgrade to dodge script block logging and AMSI. HostApplication shows the full command line.","Legacy scripts needing v2.","Windows PowerShell"],
+ ["PowerShell",800,"Pipeline execution details","expl","T1059.001","Malicious PowerShell",
+  "Command details in the Windows PowerShell log.","Same as 4103; useful on hosts without the Operational log.","Admin scripts.","Windows PowerShell"],
+
+ ["Defender",1116,"Malware or potentially unwanted software detected","deliv expl","T1105 T1204","Malware delivery|Tool drop",
+  "Defender detected something. The MITRE mapping depends on the threat name.","Threat name, Path, Process; check 1117 for the result. The same threat on many hosts = spreading. HackTool or Mimikatz names = hands-on-keyboard.","PUA such as toolbars and crackers."],
+ ["Defender",1117,"Action taken to protect the system","deliv expl","T1105","Malware remediation",
+  "Defender acted on a detection.","Action result; if it failed (1118 or 1119), treat the host as infected.",""],
+ ["Defender",5001,"Real-time protection disabled","inst","T1562.001","Disabling AV",
+  "Real-time protection was turned off.","Who and what turned it off (Set-MpPreference, registry, GPO). Malware often follows within minutes.","Troubleshooting by IT."],
+ ["Defender",5007,"Defender configuration changed","inst","T1562.001","Adding AV exclusions",
+  "A Defender setting changed.","New Value containing \\Exclusions\\Paths, Extensions or Processes = exclusion added, often just before malware is dropped.","Approved exclusions by IT."],
+ ["Defender",5013,"Tamper protection blocked a change","inst","T1562.001","Attempt to disable AV",
+  "Something tried to change a protected Defender setting.","The process behind the attempt; treat as hostile unless IT confirms.",""],
+
+ ["Tasks",106,"Scheduled task registered","inst","T1053.005","Persistence","Task registered (Task Scheduler log).","Task name, user context; pair with 4698 for the command.","Updaters."],
+ ["Tasks",140,"Scheduled task updated","inst","T1053.005","Task hijacking","Task changed.","Legitimate task names now running new actions.","Updates."],
+ ["Tasks",141,"Scheduled task deleted","act","T1053.005","Cleanup","Task removed.","Created and deleted within minutes = remote execution.","Uninstallers."],
+ ["Tasks",200,"Task action launched","expl","T1053.005","Execution via task","A task ran its action.","ActionName = what actually ran.","Every task run."],
+
+ ["WMI",5861,"Permanent WMI event subscription registered","inst","T1546.003 T1047","WMI persistence",
+  "A WMI event consumer was bound to a filter.","CommandLineEventConsumer or ActiveScriptEventConsumer running powershell or scripts.","Some management and AV agents (SCCM, Dell)."],
+
+ ["RDP",1149,"Remote Desktop: user authentication succeeded","deliv act","T1021.001 T1133","RDP brute force success|External RDP",
+  "Network-level authentication passed for RDP (RemoteConnectionManager log). Appears before the full logon.",
+  "Source Network Address; public IPs = exposed RDP.","Normal admin RDP.","Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational"],
+ ["RDP",21,"Remote Desktop: session logon succeeded","act","T1021.001","RDP lateral movement",
+  "RDP session logon (LocalSessionManager log).","Source Network Address; LOCAL means console.","Normal admin RDP."],
+ ["RDP",24,"Remote Desktop: session disconnected","act","T1021.001","RDP lateral movement","RDP session disconnected.","Session length and source.",""],
+ ["RDP",25,"Remote Desktop: session reconnected","act","T1021.001","RDP lateral movement","RDP session reconnected.","Source Network Address of the reconnect.",""],
+ ["RDP",1024,"RDP client is trying to connect to a server","act","T1021.001","Outbound RDP / lateral movement",
+  "This host opened an outbound RDP connection (RDPClient log).","Workstations connecting to many servers = source of lateral movement.","Admins and jump hosts.","Microsoft-Windows-TerminalServices-RDPClient/Operational"],
+
+ ["BITS",59,"BITS job started","deliv inst","T1197 T1105","Download via BITS|Persistence via BITS",
+  "A BITS transfer started.","URL to raw IPs, paste or file-sharing sites; jobs created by bitsadmin or PowerShell.","Windows Update, Edge, Office updates."],
+
+ ["WinRM",91,"WSMan shell created on this server","act","T1021.006 T1059.001","Remote PowerShell / WinRM lateral movement",
+  "Someone opened a remote shell on this host.","User and source; wsmprovhost.exe children in process logs.","Admin remote management."],
+
+ ["AppLocker",8004,"Executable blocked by AppLocker","expl","T1204 T1105","Dropped tool execution attempt",
+  "AppLocker prevented a file from running.","Blocked paths in user-writable folders = someone tried to run a dropped tool.","Users running unapproved software."],
+ ["AppLocker",8003,"Executable allowed but would be blocked (audit)","expl","T1204 T1105","Dropped tool execution",
+  "Audit mode: it ran, but enforcement would have blocked it.","Same as 8004.","Unapproved software."],
+
+ ["Sysmon",1,"Process creation","expl inst","T1059 T1059.001 T1036 T1505.003","Malicious execution|LOLBins|Renamed binaries|Web shell child processes",
+  "Process start with full command line, hashes and parent.","Image, CommandLine, ParentImage, User, IntegrityLevel, Hashes. OriginalFileName different from Image = renamed binary.","Everything that runs."],
+ ["Sysmon",2,"A process changed a file creation time","inst","T1070.006","Timestomping","File timestamps changed.","Executables in system folders getting older dates.","Installers, browsers, cloud sync."],
+ ["Sysmon",3,"Network connection","c2","T1071 T1105","C2 beaconing|Tool download|LOLBin network use",
+  "Outbound or inbound TCP/UDP connection.","Image + DestinationIp/Port; rundll32, regsvr32, mshta, powershell or certutil going out; regular-interval beacons.","Browsers and agents. Usually filtered."],
+ ["Sysmon",4,"Sysmon service state changed","inst","T1562.001","Stopping Sysmon","Sysmon started or stopped.","Stops outside maintenance windows.","Upgrades."],
+ ["Sysmon",5,"Process terminated","","","Context only","Process ended. Use with 1 for lifetime.","Short-lived LOLBins.",""],
+ ["Sysmon",6,"Driver loaded","inst","T1068 T1562.001 T1543.003","Vulnerable driver (BYOVD)|Rootkit",
+  "A kernel driver was loaded.","Signed=false, revoked signer, drivers from Temp or user folders, known vulnerable drivers (RTCore64, gdrv, procexp, dbutil).","Hardware and AV drivers."],
+ ["Sysmon",7,"Image loaded","inst","T1574 T1055","DLL side-loading|In-memory .NET tools",
+  "A DLL was loaded into a process.","Unsigned DLL loaded by a signed binary from a writable folder; dbghelp or dbgcore loaded by odd processes (dumping); clr.dll in non-.NET processes.","Very noisy; usually filtered."],
+ ["Sysmon",8,"CreateRemoteThread","inst","T1055","Process injection",
+  "One process started a thread in another.","SourceImage to TargetImage; targets lsass, explorer, svchost; empty or unknown StartModule.","Some AV and accessibility tools."],
+ ["Sysmon",9,"RawAccessRead","act","T1006 T1003.003","Copying NTDS.dit or SAM via raw disk",
+  "A process read the disk directly (\\\\.\\C:).","Processes that are not backup or AV tools.","Backup and AV."],
+ ["Sysmon",10,"Process accessed","act","T1003.001","LSASS credential dumping",
+  "One process opened another.","TargetImage lsass.exe with GrantedAccess 0x1010, 0x1410, 0x1438, 0x143a or 0x1fffff; CallTrace containing UNKNOWN, dbghelp or dbgcore.","AV and EDR (MsMpEng), wmiprvse."],
+ ["Sysmon",11,"File created","deliv inst","T1105 T1547.001","Tool drop|Startup persistence|Ransom notes",
+  "A file was created or overwritten.","Executables or scripts in Temp, AppData, ProgramData or the Startup folder; .lnk in Startup; many ransom-note files.","Installers and browsers."],
+ ["Sysmon",12,"Registry key created or deleted","inst","T1112 T1547.001","Persistence|Registry tampering","Registry key or value created or deleted.","Run, Services and IFEO keys.","Software installs."],
+ ["Sysmon",13,"Registry value set","inst","T1547.001 T1112 T1562.001 T1204.004","Run key persistence|Disabling defenses|IFEO hijack|ClickFix (RunMRU)",
+  "A registry value was written.","TargetObject in Run/RunOnce, Services\\*\\ImagePath, IFEO Debugger, Winlogon Userinit or Shell, Defender exclusions; Details holds the new value.","Software installs."],
+ ["Sysmon",14,"Registry key or value renamed","inst","T1112","Registry tampering","Registry key or value renamed.","Renames on security product keys.",""],
+ ["Sysmon",15,"File stream created (ADS)","deliv inst","T1564.004 T1105","Hidden payload|Download origin",
+  "An alternate data stream was created.","Zone.Identifier shows the download origin (HostUrl); other streams with executable content = hidden payload.","Every browser download writes Zone.Identifier."],
+ ["Sysmon",16,"Sysmon configuration changed","inst","T1562.006","Weakening Sysmon","Sysmon config was replaced.","Changes outside planned deployments.","Config rollouts."],
+ ["Sysmon",17,"Named pipe created","c2 act","T1559 T1021.002","C2 named pipes (Cobalt Strike, PsExec)",
+  "A process created a named pipe.","Known pipe names (msagent_*, MSSE-*-server, postex_*, status_*, PSEXESVC, RemCom_communication) and random-looking names.","Many applications use pipes."],
+ ["Sysmon",18,"Named pipe connected","c2 act","T1559 T1021.002","C2 over SMB pipes|Lateral movement","A process connected to a named pipe.","Same pipe names as event 17, connections from remote hosts.",""],
+ ["Sysmon",19,"WMI event filter registered","inst","T1546.003","WMI persistence","WMI filter created.","Filters triggering on startup or timers.","Management agents."],
+ ["Sysmon",20,"WMI event consumer registered","inst","T1546.003","WMI persistence","WMI consumer created.","CommandLineEventConsumer or ActiveScriptEventConsumer content.","Management agents."],
+ ["Sysmon",21,"WMI consumer bound to filter","inst","T1546.003","WMI persistence","Filter and consumer bound together: the persistence is now live.","Pair with 19 and 20.","Management agents."],
+ ["Sysmon",22,"DNS query","c2","T1071.004 T1071","C2 domains|DNS tunneling",
+  "A process resolved a domain.","QueryName from rundll32, powershell or unknown binaries; newly registered or random-looking domains; very long subdomains (tunneling); ngrok or trycloudflare.","Browsers and updaters."],
+ ["Sysmon",23,"File deleted (archived)","act","T1070.004","Covering tracks","A file was deleted and Sysmon kept a copy.","Deleted tools and scripts; recover them from the archive folder.","Temp cleanup."],
+ ["Sysmon",24,"Clipboard changed","act","T1115","Clipboard theft","Clipboard content changed.","Processes reading the clipboard that the user doesn't use.","Users copying."],
+ ["Sysmon",25,"Process tampering","inst","T1055.012","Process hollowing|Herpaderping",
+  "A process image changed in memory.","Type 'Image is replaced' or 'Image is locked for access'.","Some legitimate packers."],
+ ["Sysmon",26,"File deletion logged","act","T1070.004","Covering tracks","A file was deleted (no copy kept).","Deleted tools right after execution.","Temp cleanup."],
+ ["Sysmon",27,"Executable file creation blocked","deliv","T1105","Tool drop","Sysmon blocked writing an executable.","What tried to drop it and where.",""],
+ ["Sysmon",28,"File shredding blocked","act","T1070.004","Anti-forensics","Sysmon blocked a shredding attempt.","Process doing the shredding.",""],
+ ["Sysmon",29,"Executable file detected","deliv","T1105","Tool drop","A new executable file was written.","Executables in user-writable folders.","Installers."]
+];
+var EV = EVRAW.map(function(r){ return {s:r[0], i:r[1], n:r[2], k:r[3]?r[3].split(" "):[], t:r[4]?r[4].split(" "):[], a:r[5]?r[5].split("|"):[], w:r[6]||"", l:r[7]||"", f:r[8]||"", ch:r[9]||LOGS[r[0]][1]}; });
+
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function mitreUrl(id){ return "https://attack.mitre.org/techniques/" + id.replace(".","/") + "/"; }
+function techChip(id){ var t = TECH[id]; return '<button type="button" class="tchip" data-tech="' + id + '"><span class="tid">' + id + '</span> ' + esc(t ? t[0] : "") + '</button>'; }
+function evChip(e){ return '<button type="button" class="tchip" data-ev="' + e.s + '|' + e.i + '"><span class="tid">' + e.i + '</span> ' + esc(LOGS[e.s][0]) + '</button>'; }
+function huntsFor(id){ return HUNTS.concat(THREATS).filter(function(h){ return h.mitre===id || h.mitre.indexOf(id+".")===0 || id.indexOf(h.mitre+".")===0; }); }
+function eventsFor(id){ return EV.filter(function(e){ return e.t.indexOf(id) >= 0; }); }
+function kcBar(keys){
+  return '<div class="kc">' + KC.map(function(k){ return '<span title="' + esc(k[2]) + '"' + (keys.indexOf(k[0])>=0 ? ' class="on"' : '') + '>' + k[1] + '</span>'; }).join("") + '</div>';
+}
+function mvRow(label, html){ return '<div class="mv"><b>' + label + '</b><div class="chips">' + (html || '<span class="empty">None typical</span>') + '</div></div>'; }
+function huntRow(id){
+  var hs = huntsFor(id); if (!hs.length) return "";
+  return mvRow("Hunt it", hs.map(function(h){ return '<button type="button" class="tchip hunt" data-hunt="' + h.id + '">' + (h.isThreat ? esc(h.threat) + ' · ' : '[' + h.n + '] ') + esc(h.label) + '</button>'; }).join(""));
+}
+function techBlock(id){
+  var t = TECH[id]; if (!t) return '<div class="tq"><span class="tid">' + id + '</span></div>';
+  return '<div class="tq"><div class="tqh"><button type="button" class="tlink" data-tech="' + id + '">' + id + '</button><b>' + esc(t[0]) + '</b><span class="tac">' + esc(t[1]) + '</span></div>' +
+    mvRow("Previous", t[2].map(techChip).join("")) + mvRow("Next", t[3].map(techChip).join("")) + huntRow(id) + '</div>';
+}
+var lkQueries = [];
+function rawQueries(e){
+  var ch = e.ch, out = [];
+  out.push(["OpenSearch · PPL", "source = " + (($("env-osidx") && $("env-osidx").value.trim()) || "winlogbeat-*") + "\n| where `event.code` = '" + e.i + "' and `winlog.channel` = '" + ch + "'\n| sort - `@timestamp`\n| head 100"]);
+  if (e.s === "Security") out.push(["Sentinel · KQL", "SecurityEvent\n| where TimeGenerated > ago(24h)\n| where EventID == " + e.i + "\n| take 100"]);
+  else out.push(["Sentinel · KQL", "Event\n| where TimeGenerated > ago(24h)\n| where EventLog == \"" + ch + "\" and EventID == " + e.i + "\n| take 100"]);
+  if (e.s === "Security" || e.s === "System") out.push(["Cortex · XQL", "dataset = xdr_data\n| filter event_type = ENUM.EVENT_LOG and action_evtlog_event_id = " + e.i + "\n| fields _time, agent_hostname, action_evtlog_event_id, action_evtlog_message\n| limit 100"]);
+  return out;
+}
+function sec(title, txt){ return txt ? '<div><p class="eyebrow">' + title + '</p><p>' + esc(txt) + '</p></div>' : ""; }
+function evCard(e){
+  var qs2 = rawQueries(e), qh = "";
+  qs2.forEach(function(q){ var n = lkQueries.push(q[1]) - 1;
+    qh += '<div class="rq"><div class="rqh"><span>' + q[0] + '</span><button type="button" data-copyq="' + n + '">Copy</button></div><pre>' + esc(q[1]) + '</pre></div>'; });
+  return '<article class="evcard"><div class="evhead"><div><span class="evid">' + e.i + '</span> <b>' + esc(e.n) + '</b></div><span class="srcpill">' + esc(LOGS[e.s][0]) + '</span></div><div class="evbody">' +
+    '<div class="col">' + sec("What it means", e.w) + sec("What to check", e.l) + sec("Usually benign when", e.f) + '</div>' +
+    '<div class="col">' + (e.a.length ? '<div><p class="eyebrow">Attacks it can point to</p><div class="fields">' + e.a.map(function(x){ return '<span class="pill">' + esc(x) + '</span>'; }).join("") + '</div></div>' : "") +
+    '<div><p class="eyebrow">Cyber Kill Chain: where you stand</p>' + kcBar(e.k) + (e.k.length ? "" : '<p class="hint">Context event: no phase on its own.</p>') + '</div>' +
+    '<details class="rqd"><summary><p class="eyebrow">Find this event in raw logs</p></summary><div class="dbody">' + qh + '</div></details></div>' +
+    (e.t.length ? '<div class="full"><p class="eyebrow">MITRE ATT&amp;CK: what you are seeing, and the moves around it</p><div class="tgrid">' + e.t.map(techBlock).join("") + '</div></div>' : "") +
+    '</div></article>';
+}
+function techCard(id){
+  var t = TECH[id], evs = eventsFor(id);
+  if (!t) return '<p class="empty">No entry for ' + esc(id) + ' yet.</p>';
+  return '<article class="evcard"><div class="evhead"><div><span class="evid">' + id + '</span> <b>' + esc(t[0]) + '</b></div><span class="srcpill">' + esc(t[1]) + '</span></div><div class="evbody">' +
+    '<div class="full">' + mvRow("Previous", t[2].map(techChip).join("")) + mvRow("Next", t[3].map(techChip).join("")) + huntRow(id) +
+    mvRow("Seen in", evs.map(evChip).join("")) +
+    '<p class="hint"><a href="' + mitreUrl(id) + '" target="_blank" rel="noopener">Open ' + id + ' on attack.mitre.org</a></p></div></div></article>';
+}
+var LK_START = '<p class="hint" style="margin:0">Type an event ID (<code>4625</code>), a log and ID (<code>sysmon 10</code>), several IDs (<code>4624, 4672</code>), a word (<code>kerberos</code>) or a technique (<code>T1003.001</code>). Common:</p><div class="fields">' +
+  ["4625","4624","4688","4769","4720","7045","4104","1102","sysmon 1","sysmon 10","sysmon 3","sysmon 22"].map(function(q){ return '<button type="button" class="chip" data-q="' + q + '">' + q + '</button>'; }).join("") + '</div>';
+function lkPool(){
+  var src = $("lk-src").value;
+  return EV.filter(function(e){ return !src || e.s === src; });
+}
+function lookup(){
+  var q = $("lk-q").value.trim(), res = $("lk-res"); lkQueries = [];
+  if (!q){ res.innerHTML = LK_START; return; }
+  if (/^t\d{4}(\.\d{3})?$/i.test(q)){ res.innerHTML = techCard(q.toUpperCase()); return; }
+  var pool = lkPool();
+  var toks = q.split(/[,;]+/).map(function(x){ return x.trim(); }).filter(Boolean);
+  var idRx = /^(?:([a-z-]+)\s*)?(\d{1,5})$/i;
+  if (toks.every(function(x){ return idRx.test(x); })){
+    var html = "", miss = [];
+    toks.forEach(function(x){
+      var m = x.match(idRx), lg = m[1] ? m[1].toLowerCase() : "";
+      var hits = pool.filter(function(e){ return String(e.i) === m[2] && (!lg || e.s.toLowerCase().indexOf(lg) === 0 || LOGS[e.s][0].toLowerCase().indexOf(lg) === 0); });
+      if (!hits.length) miss.push(x);
+      hits.forEach(function(e){ html += evCard(e); });
+    });
+    if (miss.length) html += '<p class="empty">Not in the list yet: ' + esc(miss.join(", ")) + '. Try a word search, or add it to the EVRAW list in the page.</p>';
+    res.innerHTML = html; return;
+  }
+  var words = q.toLowerCase().split(/\s+/);
+  var hits = pool.filter(function(e){
+    var hay = (e.i + " " + e.s + " " + LOGS[e.s][0] + " " + e.n + " " + e.w + " " + e.l + " " + e.a.join(" ") + " " + e.t.join(" ") + " " + e.t.map(function(t){ return TECH[t] ? TECH[t][0] : ""; }).join(" ")).toLowerCase();
+    return words.every(function(w){ return hay.indexOf(w) >= 0; });
+  });
+  if (!hits.length){ res.innerHTML = '<p class="empty">No match for "' + esc(q) + '".</p>'; return; }
+  res.innerHTML = '<p class="hint" style="margin:0">' + hits.length + ' match' + (hits.length>1?"es":"") + '. Click one for the full card.</p><div class="lklist">' +
+    hits.slice(0,40).map(function(e){ return '<button type="button" class="lkrow" data-ev="' + e.s + '|' + e.i + '"><span class="tid">' + e.i + '</span><span class="srcpill">' + esc(LOGS[e.s][0]) + '</span><span>' + esc(e.n) + '</span></button>'; }).join("") + '</div>';
+}
+function showEv(key){
+  var p = key.split("|"), e = EV.filter(function(x){ return x.s === p[0] && String(x.i) === p[1]; })[0];
+  if (!e) return; lkQueries = [];
+  $("lk-res").innerHTML = '<button type="button" class="ghost" data-back="1">&larr; Back to results</button>' + evCard(e);
+}
+function initLookup(){
+  var sel = $("lk-src"), h = '<option value="">All logs</option>';
+  Object.keys(LOGS).forEach(function(k){ h += '<option value="' + k + '">' + LOGS[k][0] + '</option>'; });
+  sel.innerHTML = h;
+  $("lk-count").textContent = EV.length + " event IDs · " + Object.keys(TECH).length + " techniques";
+  $("lk-q").addEventListener("input", lookup);
+  sel.addEventListener("change", lookup);
+  $("lk-clear").addEventListener("click", function(){ $("lk-q").value = ""; lookup(); $("lk-q").focus(); });
+  $("lk-res").addEventListener("click", function(ev){
+    var b = ev.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-q")){ $("lk-q").value = b.getAttribute("data-q"); lookup(); return; }
+    if (b.hasAttribute("data-back")){ lookup(); return; }
+    if (b.hasAttribute("data-tech")){ lkQueries = []; $("lk-res").innerHTML = '<button type="button" class="ghost" data-back="1">&larr; Back to results</button>' + techCard(b.getAttribute("data-tech")); return; }
+    if (b.hasAttribute("data-ev")){ showEv(b.getAttribute("data-ev")); return; }
+    if (b.hasAttribute("data-copyq")){ copyText(lkQueries[+b.getAttribute("data-copyq")], null); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy"; }, 1500); return; }
+    if (b.hasAttribute("data-hunt")){
+      $("scenario").value = b.getAttribute("data-hunt"); onScenario();
+      document.querySelector(".grid").scrollIntoView({behavior:"smooth", block:"start"});
+    }
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){ e.preventDefault(); $("lk-q").focus(); $("lk-q").select(); }
+  });
+  lookup();
+}
+initLookup();
+
 init();
 })();
 </script>
+
 </body>
 </html>

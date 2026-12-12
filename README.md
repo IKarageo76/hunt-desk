@@ -60,3 +60,12 @@ Field names follow the vendors' public schemas. Tenants differ by licensing and 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Install on a tablet or phone
+
+Hunt Desk is an installable web app (PWA). Open the GitHub Pages link, then:
+
+- **iPad / iPhone (Safari):** Share → *Add to Home Screen*
+- **Android (Chrome):** menu ⋮ → *Install app* (or *Add to Home screen*)
+
+It opens full-screen with its own icon and works offline after the first visit. When you change `index.html`, bump `VERSION` in `sw.js` so installed copies pick up the update.

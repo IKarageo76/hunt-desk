@@ -8,6 +8,7 @@ A browser-only query builder for SOC analysts. Type a hostname, username, IP, ha
 | Palo Alto Cortex XDR | XQL |
 | CrowdStrike Falcon NG-SIEM / LogScale | CQL |
 | OpenSearch (ECS / Winlogbeat field names) | PPL |
+| Harrier EDR (ECS + Sysmon field names) | Kibana KQL |
 
 **Live page:** https://ikarageo76.github.io/hunt-desk/
 
@@ -48,6 +49,7 @@ Field names follow the vendors' public schemas. Tenants differ by licensing and 
 - **CrowdStrike network events** do not carry user or process. Pivot on `ContextProcessId` to `TargetProcessId` in `ProcessRollup2`.
 - **CrowdStrike file activity** matches events ending in `Written`.
 - **OpenSearch** queries use ECS field names (`host.name`, `process.command_line`, `event.code`) as written by Winlogbeat or Elastic Agent; set your index pattern under Environment. Wazuh indexes use `data.win.*` instead. Library and threat hunts use the PPL `regex` command, which needs OpenSearch 3.0 or later.
+- **Harrier EDR** queries are Kibana Query Language filters (`field: value`, `and` / `or` / `not`, `*` wildcards), not Microsoft Kusto. They search the `events` index (Sysmon and Windows events). Harrier watches one PC, so hostname inputs are ignored, and it has no count-per stage. Kibana KQL has no regex, so library and threat hunts are converted to wildcard lists and can be slightly broader. **Open in Harrier** opens the query in your console with the index and time range set; change the console address under Environment (default `http://127.0.0.1:8787`).
 - **Event ID cards** give the usual reading of each event. Previous and next moves are common attacker paths, not a fixed order.
 - Hunt thresholds and patterns are starting points. Tune with per-client allowlists.
 

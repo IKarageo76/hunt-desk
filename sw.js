@@ -1,6 +1,6 @@
 // Hunt Desk service worker: caches the app so it opens offline once installed.
 // Bump VERSION on every release so tablets pick up the new index.html.
-const VERSION = "huntdesk-v1";
+const VERSION = "huntdesk-v2";
 const FILES = ["./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 

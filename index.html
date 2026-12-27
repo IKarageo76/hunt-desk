@@ -13,14 +13,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hunt Desk">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="Client-side query builder for Defender XDR (KQL), Cortex XDR (XQL), CrowdStrike Falcon (CQL) and OpenSearch (PPL), with a Windows and Sysmon event ID lookup and latest-threat hunts.">
+<meta name="description" content="Client-side query builder for Defender XDR (KQL), Cortex XDR (XQL), CrowdStrike Falcon (CQL), OpenSearch (PPL) and Harrier EDR (Kibana KQL), with a Windows and Sysmon event ID lookup and latest-threat hunts.">
 <style>
 /* Layout: console desk. Left rail = inputs, right = query editor. Stacks to one column on phones. */
 :root{
   --bg:#eef2f1; --surface:#ffffff; --sunk:#f5f8f7; --ink:#15201c; --muted:#5a6a64; --line:#d3ddd9;
   --accent:#0b6e64; --accent-ink:#ffffff; --accent-soft:#dcefeb;
   --warn:#9a5b00; --warn-soft:#fbf0dc; --info-soft:#e7eef8; --info:#2a5592;
-  --p-def:#2f6fdf; --p-cor:#d9621f; --p-cs:#cc3434; --p-os:#7b55d4;
+  --p-def:#2f6fdf; --p-cor:#d9621f; --p-cs:#cc3434; --p-os:#7b55d4; --p-hr:#0f8a5f;
   --code-bg:#f7faf9; --code-ink:#1b2a25;
   --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -30,13 +30,13 @@
   --bg:#0e1312; --surface:#151c1a; --sunk:#111816; --ink:#e1e9e6; --muted:#8c9c96; --line:#26312e;
   --accent:#3fc4aa; --accent-ink:#06211c; --accent-soft:#163631;
   --warn:#f0b450; --warn-soft:#2e2412; --info-soft:#152238; --info:#8db4ef;
-  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b; --p-os:#a98cf0;
+  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b; --p-os:#a98cf0; --p-hr:#4cc993;
   --code-bg:#0b100f; --code-ink:#d6e4df; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1312; --surface:#151c1a; --sunk:#111816; --ink:#e1e9e6; --muted:#8c9c96; --line:#26312e;
   --accent:#3fc4aa; --accent-ink:#06211c; --accent-soft:#163631;
   --warn:#f0b450; --warn-soft:#2e2412; --info-soft:#152238; --info:#8db4ef;
-  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b; --p-os:#a98cf0;
+  --p-def:#6d9cf2; --p-cor:#f08a4f; --p-cs:#ef6b6b; --p-os:#a98cf0; --p-hr:#4cc993;
   --code-bg:#0b100f; --code-ink:#d6e4df; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;
@@ -48,7 +48,8 @@ h1 span{color:var(--accent)}
 .sub{color:var(--muted);margin:2px 0 0;font-size:13px}
 .plats{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
-.d-def{background:var(--p-def)}.d-cor{background:var(--p-cor)}.d-cs{background:var(--p-cs)}.d-os{background:var(--p-os)}
+.d-def{background:var(--p-def)}.d-cor{background:var(--p-cor)}.d-cs{background:var(--p-cs)}.d-os{background:var(--p-os)}.d-hr{background:var(--p-hr)}
+.btnlink{display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px;background:var(--surface)}.btnlink:hover{border-color:var(--accent);color:var(--accent)}
 .grid{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -174,6 +175,7 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
       <span><i class="dot d-cor"></i>Cortex XDR · XQL</span>
       <span><i class="dot d-cs"></i>CrowdStrike NG-SIEM · CQL</span>
       <span><i class="dot d-os"></i>OpenSearch · PPL</span>
+      <span><i class="dot d-hr"></i>Harrier EDR · Kibana KQL</span>
     </div>
   </header>
 
@@ -278,6 +280,11 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
               <p class="hint">Fields follow ECS (Winlogbeat / Elastic Agent style). Wazuh uses <code>data.win.*</code>.</p>
             </div>
             <div>
+              <label for="env-hrurl">Harrier EDR address</label>
+              <input type="text" id="env-hrurl" value="http://127.0.0.1:8787">
+              <p class="hint">Used by the Open in Harrier button. The query goes in the link to your own Harrier console only.</p>
+            </div>
+            <div>
               <label for="env-exhost">Always exclude hosts</label>
               <textarea class="small" id="env-exhost" placeholder="Scanners, jump hosts"></textarea>
             </div>
@@ -302,7 +309,8 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
         <button class="tab" role="tab" data-tab="cortex"><i class="dot d-cor"></i>Cortex<span class="lang">XQL</span></button>
         <button class="tab" role="tab" data-tab="cs"><i class="dot d-cs"></i>CrowdStrike<span class="lang">CQL</span></button>
         <button class="tab" role="tab" data-tab="os"><i class="dot d-os"></i>OpenSearch<span class="lang">PPL</span></button>
-        <button class="tab" role="tab" data-tab="all">All four</button>
+        <button class="tab" role="tab" data-tab="hr"><i class="dot d-hr"></i>Harrier<span class="lang">Kibana KQL</span></button>
+        <button class="tab" role="tab" data-tab="all">All five</button>
       </div>
 
       <div class="banner" id="banner" hidden>
@@ -317,6 +325,7 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
             <div class="row">
               <span class="toast" id="toast" aria-live="polite"></span>
               <button id="btn-reset" class="ghost">Reset</button>
+              <a id="btn-openhr" class="btnlink" href="#" target="_blank" rel="noopener" hidden>Open in Harrier</a>
               <button id="btn-copy" class="primary">Copy query</button>
             </div>
           </div>
@@ -350,7 +359,7 @@ kbd{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);bord
     </section>
   </div>
 
-  <p class="foot">Runs entirely in your browser: no backend, no analytics, no requests carrying what you type. Field names follow the public schemas (Defender Advanced Hunting, Cortex <code>xdr_data</code>, Falcon NG-SIEM, ECS for OpenSearch). Test each template once per tenant before relying on it, since collection settings and licensing change what exists. Event ID cards show the usual reading of each event; previous and next moves are common attacker paths, not a fixed order. OpenSearch hunts from the library use the PPL <code>regex</code> command (OpenSearch 3.0+).</p>
+  <p class="foot">Runs entirely in your browser: no backend, no analytics, no requests carrying what you type. Field names follow the public schemas (Defender Advanced Hunting, Cortex <code>xdr_data</code>, Falcon NG-SIEM, ECS for OpenSearch and Harrier). Harrier queries are Kibana KQL filters: library regexes are turned into wildcard lists, so they can be slightly broader. Test each template once per tenant before relying on it, since collection settings and licensing change what exists. Event ID cards show the usual reading of each event; previous and next moves are common attacker paths, not a fixed order. OpenSearch hunts from the library use the PPL <code>regex</code> command (OpenSearch 3.0+).</p>
 </div>
 
 <script>
@@ -490,6 +499,35 @@ var SRC = {
     f:{host:"host.name",user:"user.name",regkey:"registry.path",regdata:"registry.data.strings",proc:"process.name"},
     proj:["@timestamp","host.name","event.code","registry.path","registry.data.strings","process.name"],
     extra:["process.executable"]}
+ },
+ /* Harrier EDR: Kibana Query Language over ECS fields; one PC, so no hostname field. idx = Harrier search index */
+ hr: {
+  process: {idx:"events", base:["event.code: 1"],
+    f:{user:"user.name",proc:"process.name",parent:"process.parent.name",cmd:"process.command_line",hash:{md5:"winlog.event_data.Hashes",sha1:"winlog.event_data.Hashes",sha256:"winlog.event_data.Hashes"}},
+    proj:["@timestamp","user.name","process.parent.name","process.name","process.command_line","process.hash.sha256"],
+    extra:["process.executable","process.parent.command_line","process.pe.company","process.pe.original_file_name","winlog.event_data.IntegrityLevel","process.entity_id"]},
+  network: {idx:"events", base:["event.code: 3"],
+    f:{user:"user.name",ip:["destination.ip","source.ip"],port:"destination.port",domain:"destination.domain",proc:"process.name"},
+    proj:["@timestamp","user.name","process.name","destination.ip","destination.port","destination.domain"],
+    extra:["source.ip","source.port","network.transport","process.executable"],
+    note:"// The network index adds direction and allow/deny: network.direction, remote.ip, remote.public, event.action"},
+  dns: {idx:"events", base:["event.code: 22"],
+    f:{domain:"dns.question.name",proc:"process.name"},
+    proj:["@timestamp","process.name","dns.question.name","dns.answers"],
+    extra:["user.name","process.executable"]},
+  file: {idx:"events", base:["event.code: 11"],
+    f:{user:"user.name",file:"file.name",folder:"file.path",proc:"process.name"},
+    proj:["@timestamp","user.name","process.name","file.name","file.path"],
+    extra:["process.executable","winlog.event_data.CreationUtcTime"]},
+  logon: {idx:"events", base:["event.code: (4624 or 4625)"], failedBase:["event.code: 4625"],
+    f:{user:"winlog.event_data.TargetUserName",ip:"winlog.event_data.IpAddress"},
+    proj:["@timestamp","event.code","winlog.event_data.TargetUserName","winlog.event_data.LogonType","winlog.event_data.IpAddress"],
+    extra:["winlog.event_data.WorkstationName","winlog.event_data.SubStatus","winlog.channel"],
+    note:"// Logons need the Windows Security log in Harrier; a Sysmon-only setup returns nothing here"},
+  registry: {idx:"events", base:["event.code: (12 or 13 or 14)"],
+    f:{user:"user.name",regkey:"registry.path",regdata:"registry.data.strings",proc:"process.name"},
+    proj:["@timestamp","event.code","process.name","registry.path","registry.data.strings"],
+    extra:["process.executable","winlog.event_data.EventType"]}
  }
 };
 
@@ -596,6 +634,57 @@ function splitVals(s){ return String(s||"").split(/[\n,;]+/).map(function(x){ret
 function uniq(a){ var o=[]; a.forEach(function(x){ if(o.indexOf(x)<0) o.push(x); }); return o; }
 function hashType(h){ var l=h.length; return l===32?"md5":l===40?"sha1":"sha256"; }
 
+/* Kibana KQL: escape special characters; * stays a wildcard only where we put it */
+function kesc(v){ return String(v).replace(/[\\():<>"{}\s*]/g, function(c){ return "\\" + c; }); }
+function kwild(v){ return "*" + kesc(v) + "*"; }
+function klist(f, vals){ return vals.length === 1 ? f + ": " + vals[0] : f + ": (" + vals.join(" or ") + ")"; }
+/* Turn the library regexes into Kibana wildcard lists. Returns null when the pattern is too complex. */
+function rx2wild(r){
+  var i = 0, n = r.length, LIMIT = 80;
+  function prod(a, b){ var o = []; a.forEach(function(x){ b.forEach(function(y){ o.push(x.concat(y)); }); }); if (o.length > LIMIT) throw 0; return o; }
+  function alt(){ var out = seq(); while (r[i] === "|"){ i++; out = out.concat(seq()); if (out.length > LIMIT) throw 0; } return out; }
+  function seq(){
+    var vars = [[]];
+    while (i < n && r[i] !== "|" && r[i] !== ")"){
+      var a = atom();
+      var q = r[i];
+      if (q === "{"){ var e = r.indexOf("}", i); if (e < 0) throw 0; i = e + 1; a = [[{any:1}]]; }
+      else if (q === "?"){ i++; a = [[]].concat(a); }
+      else if (q === "*"){ i++; a = [[{any:1}]]; }
+      else if (q === "+"){ i++; a = prod(a, [[{any:1}]]); }
+      vars = prod(vars, a);
+    }
+    return vars;
+  }
+  function atom(){
+    var c = r[i];
+    if (c === "("){ i++; if (r.substr(i,2) === "?:") i += 2; var a = alt(); if (r[i] !== ")") throw 0; i++; return a; }
+    if (c === "["){
+      var e = r.indexOf("]", i + 1); if (e < 0) throw 0; var body = r.slice(i+1, e); i = e + 1;
+      if (body.charAt(0) === "^" || /.-./.test(body.replace(/\\./g,"")) || body.length > 4) return [[{any:1}]];
+      return body.replace(/\\/g,"").split("").map(function(ch){ return [{lit:ch}]; });
+    }
+    if (c === "\\"){ i += 2; var d = r[i-1]; if (/[dwsDWS]/.test(d)) return [[{any:1}]]; return [[{lit:d}]]; }
+    if (c === "."){ i++; return [[{any:1}]]; }
+    if (c === "^"){ i++; return [[{start:1}]]; }
+    if (c === "$"){ i++; return [[{end:1}]]; }
+    i++; return [[{lit:c}]];
+  }
+  try {
+    var vs = alt(); if (i < n) return null;
+    var out = [];
+    vs.forEach(function(toks){
+      var st = toks.some(function(t){ return t.start; }), en = toks.some(function(t){ return t.end; });
+      var body = toks.map(function(t){ return t.any ? "*" : t.lit !== undefined ? kesc(t.lit) : ""; }).join("");
+      var v = (st ? "" : "*") + body + (en ? "" : "*");
+      v = v.replace(/\*{2,}/g, "*");
+      if (v.replace(/\*/g,"").length < 2) return;
+      if (out.indexOf(v) < 0) out.push(v);
+    });
+    return out.length ? out : null;
+  } catch(e){ return null; }
+}
+
 /* condition builders */
 var B = {
  defender: function(f, mode, v){
@@ -621,19 +710,26 @@ var B = {
   if (mode==="exact") return "| where " + v.map(function(x){return "lower("+F+") = "+sq(x.toLowerCase());}).join(" or ");
   if (mode==="num") return "| where " + v.map(function(x){return F+" = "+(parseInt(x,10)||0);}).join(" or ");
   return "| where " + v.map(function(x){return F+" = "+sq(x);}).join(" or ");
+ },
+ hr: function(f, mode, v){
+  var vals = mode==="contains" ? v.map(kwild) : mode==="num" ? v.map(function(x){ return String(parseInt(x,10)||0); }) : v.map(kesc);
+  if (Array.isArray(f)) return "and (" + f.map(function(x){ return klist(x, vals); }).join(" or ") + ")";
+  return "and " + klist(f, vals);
  }
 };
 var EXC = {
  defender: function(f, v){ return "| where not(" + f + " in~ (" + v.map(qs).join(", ") + "))"; },
  cortex: function(f, v){ return "| filter lowercase(" + f + ") not in (" + v.map(function(x){return qs(x.toLowerCase());}).join(", ") + ")"; },
  cs: function(f, v){ return "| !in(field=\"" + f + "\", values=[" + v.map(qs).join(", ") + "], ignoreCase=true)"; },
- os: function(f, v){ return "| where not (" + v.map(function(x){return "lower("+bt(f)+") = "+sq(x.toLowerCase());}).join(" or ") + ")"; }
+ os: function(f, v){ return "| where not (" + v.map(function(x){return "lower("+bt(f)+") = "+sq(x.toLowerCase());}).join(" or ") + ")"; },
+ hr: function(f, v){ return "and not " + klist(f, v.map(kesc)); }
 };
 var RX = {
  defender: function(f, r){ return "| where " + f + " matches regex @\"(?i)" + r + "\""; },
  cortex: function(f, r){ return "| filter " + f + " ~= \"(?i)" + r + "\""; },
  cs: function(f, r){ return "| " + f + "=/" + csrx(r) + "/i"; },
- os: function(f, r){ var anch = r.charAt(0)==="^" && r.slice(-1)==="$"; var p = anch ? r : ".*(?:" + r + ").*"; return "| regex " + bt(f) + " = \"(?i)" + p.replace(/\\/g,"\\\\").replace(/"/g,'\\"') + "\""; }
+ os: function(f, r){ var anch = r.charAt(0)==="^" && r.slice(-1)==="$"; var p = anch ? r : ".*(?:" + r + ").*"; return "| regex " + bt(f) + " = \"(?i)" + p.replace(/\\/g,"\\\\").replace(/"/g,'\\"') + "\""; },
+ hr: function(f, r){ var w = rx2wild(r); if (!w) return "// Pattern for " + f + " is too complex for Kibana KQL wildcards: add it by hand"; return "and " + klist(f, w); }
 };
 function hashCond(p, hmap, vals){
   var byT = {md5:[],sha1:[],sha256:[]}; vals.forEach(function(h){ byT[hashType(h)].push(h.toLowerCase()); });
@@ -644,30 +740,33 @@ function hashCond(p, hmap, vals){
     if (p==="defender") parts.push(f + " in~ (" + byT[t].map(qs).join(", ") + ")");
     else if (p==="cortex") parts.push("lowercase(" + f + ") in (" + byT[t].map(qs).join(", ") + ")");
     else if (p==="os") parts.push(byT[t].map(function(h){ return "lower(" + bt(f) + ") = " + sq(h); }).join(" or "));
+    else if (p==="hr") parts.push(klist(f, byT[t].map(kwild)));
     else parts.push(f + "=/^(" + byT[t].join("|") + ")$/i");
   });
   var out = [];
-  if (parts.length) out.push((p==="defender"||p==="os"?"| where ":p==="cortex"?"| filter ":"| ") + parts.join(" or "));
+  if (parts.length && p==="hr") out.push("and " + (parts.length > 1 ? "(" + parts.join(" or ") + ")" : parts[0]));
+  else if (parts.length) out.push((p==="defender"||p==="os"?"| where ":p==="cortex"?"| filter ":"| ") + parts.join(" or "));
   if (skipped.length) out.push("// " + skipped.join(", ") + " hashes are not on this event in " + PNAME[p]);
   return out;
 }
-var PNAME = {defender:"Defender", cortex:"Cortex", cs:"CrowdStrike", os:"OpenSearch"};
-var LANG = {defender:"KQL", cortex:"XQL", cs:"CQL", os:"PPL"};
+var PNAME = {defender:"Defender", cortex:"Cortex", cs:"CrowdStrike", os:"OpenSearch", hr:"Harrier"};
+var LANG = {defender:"KQL", cortex:"XQL", cs:"CQL", os:"PPL", hr:"Kibana KQL"};
 var HUNTF = {defender:{proc:"FileName",cmd:"ProcessCommandLine",parent:"InitiatingProcessFileName"},
              cortex:{proc:"action_process_image_name",cmd:"action_process_image_command_line",parent:"actor_process_image_name"},
              cs:{proc:"FileName",cmd:"CommandLine",parent:"ParentBaseFileName"},
-             os:{proc:"process.name",cmd:"process.command_line",parent:"process.parent.name"}};
+             os:{proc:"process.name",cmd:"process.command_line",parent:"process.parent.name"},
+             hr:{proc:"process.name",cmd:"process.command_line",parent:"process.parent.name"}};
 
 /* ---------- settings ---------- */
-var ENV_IDS = ["env-lookback","env-limit","env-tcol","env-dataset","env-csos","env-osidx","env-exhost","env-exuser","env-exproc"];
+var ENV_IDS = ["env-lookback","env-limit","env-tcol","env-dataset","env-csos","env-osidx","env-hrurl","env-exhost","env-exuser","env-exproc"];
 function loadEnv(){ var e = store.get("env", {}); ENV_IDS.forEach(function(id){ if (e[id] !== undefined) $(id).value = e[id]; }); }
 function saveEnv(){ var e = {}; ENV_IDS.forEach(function(id){ e[id] = $(id).value; }); store.set("env", e); }
 function env(){ return {lb:$("env-lookback").value, lim:$("env-limit").value, tcol:$("env-tcol").value,
-  ds:($("env-dataset").value.trim()||"xdr_data"), os:$("env-csos").value, idx:($("env-osidx").value.trim()||"winlogbeat-*")}; }
+  ds:($("env-dataset").value.trim()||"xdr_data"), os:$("env-csos").value, idx:($("env-osidx").value.trim()||"winlogbeat-*"), hrurl:(($("env-hrurl").value.trim()||"http://127.0.0.1:8787").replace(/\/+$/,""))}; }
 
 /* ---------- state ---------- */
-var PLATS = ["defender","cortex","cs","os"];
-var state = {tab:"defender", gen:{}, edit:{}, dirty:{defender:false,cortex:false,cs:false,os:false}, osNotes:[], filled:{}};
+var PLATS = ["defender","cortex","cs","os","hr"];
+var state = {tab:"defender", gen:{}, edit:{}, dirty:{defender:false,cortex:false,cs:false,os:false,hr:false}, osNotes:[], hrNotes:[], hrIdx:"events", filled:{}};
 
 /* ---------- query generation ---------- */
 function getVals(k){
@@ -690,6 +789,10 @@ function build(p){
   } else if (p==="cortex"){
     L.push("config timeframe = " + E.lb); L.push("| dataset = " + E.ds);
     base.forEach(function(x){ L.push(x); });
+  } else if (p==="hr"){
+    L.push("@timestamp >= now-" + E.lb);
+    L.push("and " + base[0]);
+    state.hrIdx = s.idx || "events";
   } else if (p==="os"){
     L.push("source = " + E.idx);
     L.push("| where `@timestamp` >= DATE_SUB(NOW(), INTERVAL " + ivl(E.lb) + ")");
@@ -717,8 +820,8 @@ function build(p){
     var m = s.f[k];
     if (!m){ L.push("// Skipped " + FIELDS[k].label.toLowerCase() + ": not on this event in " + PNAME[p]); return; }
     if (k==="hash"){ hashCond(p, m, v).forEach(function(x){ L.push(x); }); return; }
-    var f = typeof m === "string" ? m : m.f;
-    var mode = (typeof m === "object" && m.mode) ? m.mode : FIELDS[k].mode;
+    var f = (typeof m === "string" || Array.isArray(m)) ? m : m.f;
+    var mode = (typeof m === "object" && !Array.isArray(m) && m.mode) ? m.mode : FIELDS[k].mode;
     if (exact && (k==="host"||k==="user") && typeof m === "string") mode = "exact";
     L.push(B[p](f, mode, v));
   });
@@ -737,6 +840,7 @@ function build(p){
   if (g){
     var gm = s.f[g]; var gf = typeof gm === "string" ? gm : null;
     if (!gf){ L.push("// Group by " + g + " not available here; showing raw events"); g = ""; }
+    else if (p==="hr"){ L.push("// Harrier search has no count-per stage: sort the " + gf + " column in the results or use the histogram"); g = ""; }
     else if (p==="defender"){
       L.push("| summarize Events=count(), FirstSeen=min(" + E.tcol + "), LastSeen=max(" + E.tcol + ") by " + gf);
       L.push("| sort by Events desc");
@@ -751,7 +855,8 @@ function build(p){
       L.push("| sort(Events, order=desc)");
     }
   }
-  if (!g){
+  if (!g && p==="hr"){ /* Kibana KQL is a filter only: columns and limit are set in the Harrier results view */ }
+  else if (!g){
     if (p==="defender"){
       L.push("| project " + s.proj.map(function(x){ return x==="TIME"?E.tcol:x; }).join(", "));
       L.push("| sort by " + E.tcol + " desc"); L.push("| take " + E.lim);
@@ -762,6 +867,13 @@ function build(p){
     } else {
       L.push("| table([" + s.proj.join(", ") + "], limit=" + E.lim + ", sortby=@timestamp, order=desc)");
     }
+  }
+  if (p==="hr"){
+    /* Kibana KQL has no comments: move notes to the writing suggestions */
+    var hostSkip = L.some(function(x){ return /Skipped hostname/.test(x); });
+    state.hrNotes = L.filter(function(x){ return /^\/\//.test(x) && !/Skipped hostname|Exclusion on host/.test(x); });
+    if (hostSkip || L.some(function(x){ return /Exclusion on host/.test(x); })) state.hrNotes.unshift("// Harrier watches one PC, so there is no hostname field: hostname inputs are ignored");
+    L = L.filter(function(x){ return !/^\/\//.test(x); });
   }
   if (p==="os"){
     /* PPL has no line comments: move notes to the writing suggestions */
@@ -838,7 +950,7 @@ function render(){
   if (t==="all"){
     var h = "";
     PLATS.forEach(function(p){
-      h += '<div class="allcard"><div class="allhead"><span><i class="dot d-' + (p==="defender"?"def":p==="cortex"?"cor":p==="os"?"os":"cs") + '"></i>' + PNAME[p] + ' · ' + LANG[p] +
+      h += '<div class="allcard"><div class="allhead"><span><i class="dot d-' + (p==="defender"?"def":p==="cortex"?"cor":p==="os"?"os":p==="hr"?"hr":"cs") + '"></i>' + PNAME[p] + ' · ' + LANG[p] +
            '</span><button data-copy="' + p + '">Copy</button></div><pre></pre></div>';
     });
     $("allcards").innerHTML = h;
@@ -850,7 +962,11 @@ function render(){
   if (ed.value !== state.edit[t]) ed.value = state.edit[t];
   $("edmeta").textContent = state.dirty[t] ? "Edited by you. Reset restores the generated query." : "Generated. Edit freely; your changes stay until you regenerate.";
   renderFields(); lint(); suggest(); renderSnips();
+  updateHrLink();
 }
+function hrHours(lb){ var n = parseInt(lb,10) || 24; return /d$/.test(lb) ? n*24 : n; }
+function hrLink(q){ return env().hrurl + "/#/search?index=" + encodeURIComponent(state.hrIdx || "events") + "&kql=" + encodeURIComponent(q.replace(/\s*\n\s*/g," ").trim()) + "&hours=" + hrHours(env().lb); }
+function updateHrLink(){ var a = $("btn-openhr"); if (!a) return; a.hidden = state.tab !== "hr"; if (state.tab === "hr") a.href = hrLink(state.edit.hr || ""); }
 
 /* ---------- copy ---------- */
 function copyText(txt, toastEl){
@@ -869,7 +985,8 @@ var STAGES = {
  defender:["| where ","| project ","| extend ","| summarize count() by ","| join kind=inner (",") on ","| sort by ","| take 100","| distinct ","| top 20 by ","| project-away ","| mv-expand "],
  cortex:["| filter ","| fields ","| alter ","| comp count() as Events by ","| join type=inner (",") as j j.","| sort desc ","| limit 100","| dedup ","| union ","| bin _time span = 1h"],
  cs:["| groupBy([], function=count())","| table([])","| in(field=\"\", values=[])","| !in(field=\"\", values=[])","| join({}, field=, key=)","| eval ","| regex(\"\", field=)","| sort(field, order=desc)","| head(100)","| case { ; * }","| timeChart(function=count())"],
- os:["| where ","| fields ","| eval ","| stats count() by ","| sort - ","| head 100","| dedup ","| top 10 ","| rare ","| rename "," as ","| regex `` = \"(?i).*.*\""]
+ os:["| where ","| fields ","| eval ","| stats count() by ","| sort - ","| head 100","| dedup ","| top 10 ","| rare ","| rename "," as ","| regex `` = \"(?i).*.*\""],
+ hr:["and ","or ","and not ","and event.code: ","and process.name: ","and process.command_line: **","and user.name: **","and (",")"]
 };
 var KW = {
  defender:["DeviceProcessEvents","DeviceNetworkEvents","DeviceFileEvents","DeviceLogonEvents","DeviceRegistryEvents","DeviceEvents","DeviceImageLoadEvents","DeviceInfo","DeviceNetworkInfo","EmailEvents","EmailUrlInfo","EmailAttachmentInfo","UrlClickEvents","IdentityLogonEvents","IdentityDirectoryEvents","IdentityQueryEvents","CloudAppEvents","AlertInfo","AlertEvidence","SigninLogs","SecurityEvent","AuditLogs",
@@ -882,7 +999,8 @@ var KW = {
   "groupBy()","table()","in()","join()","selfJoinFilter()","defineTable()","eval","regex()","head()","tail()","sort()","count()","min()","max()","collect()","formatTime()","cidr()","ipLocation()","case","test()","timeChart()","bucket()","rename()","drop()","select()","ignoreCase=true",
   "ImageFileName","ParentBaseFileName","GrandParentBaseFileName","TargetProcessId","ParentProcessId","ContextProcessId","RawProcessId","CommandLine","UserSid","LogonType","LocalAddressIP4","RemoteAddressIP4","RemotePort","DomainName","TargetFileName","RegObjectName","RegValueName","SHA256HashData","MD5HashData"],
  os:["source","where","fields","eval","stats","count()","distinct_count()","min()","max()","avg()","by","span()","sort","head","dedup","top","rare","rename","regex","like()","lower()","isnull()","isnotnull()","DATE_SUB()","NOW()","INTERVAL","HOUR","DAY","winlogbeat-*",
-  "`@timestamp`","`event.code`","`event.action`","`event.category`","`winlog.channel`","`winlog.event_id`","`winlog.event_data.LogonType`","`winlog.event_data.SubStatus`","`winlog.event_data.TargetUserName`","`winlog.event_data.ServiceFileName`","`host.name`","`user.name`","`user.domain`","`process.name`","`process.executable`","`process.command_line`","`process.parent.name`","`process.parent.command_line`","`process.pid`","`process.hash.sha256`","`source.ip`","`destination.ip`","`destination.port`","`destination.domain`","`dns.question.name`","`file.name`","`file.path`","`registry.path`","`registry.data.strings`"]
+  "`@timestamp`","`event.code`","`event.action`","`event.category`","`winlog.channel`","`winlog.event_id`","`winlog.event_data.LogonType`","`winlog.event_data.SubStatus`","`winlog.event_data.TargetUserName`","`winlog.event_data.ServiceFileName`","`host.name`","`user.name`","`user.domain`","`process.name`","`process.executable`","`process.command_line`","`process.parent.name`","`process.parent.command_line`","`process.pid`","`process.hash.sha256`","`source.ip`","`destination.ip`","`destination.port`","`destination.domain`","`dns.question.name`","`file.name`","`file.path`","`registry.path`","`registry.data.strings`"],
+ hr:["and","or","not","now-1h","now-24h","now-7d","@timestamp","event.code","event.module","message","process.name","process.executable","process.command_line","process.parent.name","process.parent.executable","process.parent.command_line","process.pe.company","process.pe.description","process.pe.original_file_name","process.working_directory","process.hash.sha256","process.entity_id","user.name","file.name","file.path","dll.name","dll.path","dns.question.name","dns.answers","destination.ip","destination.port","destination.domain","source.ip","source.port","network.transport","network.direction","remote.ip","remote.public","event.action","registry.path","registry.data.strings","powershell.file.script_block_text","winlog.channel","winlog.event_data.Hashes","winlog.event_data.GrantedAccess","winlog.event_data.TargetImage","winlog.event_data.SourceImage","winlog.event_data.CallTrace","winlog.event_data.IntegrityLevel","winlog.event_data.Signed","winlog.event_data.SignatureStatus","winlog.event_data.ImageLoaded","kibana.alert.severity","kibana.alert.workflow_status","kibana.alert.rule.name","threat.technique.id","threat.tactic.name"]
 };
 function vocab(p){
   var v = KW[p].slice();
@@ -894,7 +1012,7 @@ function vocab(p){
   if (p==="defender") v.push("Timestamp","TimeGenerated");
   return uniq(v);
 }
-var VOC = {defender:vocab("defender"), cortex:vocab("cortex"), cs:vocab("cs"), os:vocab("os")};
+var VOC = {defender:vocab("defender"), cortex:vocab("cortex"), cs:vocab("cs"), os:vocab("os"), hr:vocab("hr")};
 var cur = {prefix:"", list:[], stage:false};
 function caretInfo(){
   var ed = $("editor"), pos = ed.selectionStart, before = ed.value.slice(0,pos);
@@ -969,6 +1087,15 @@ function lint(){
     if (/[^!<>~=]=\s*"[^"]*"/.test(body.replace(/config[^\n]*/g,""))) T("<b>Case.</b> <code>=</code> on strings is case-sensitive. Wrap the field in <code>lowercase()</code> or use <code>~=</code> with <code>(?i)</code>.");
     if (!/\b(limit|comp)\b/.test(body)) T("<b>Volume.</b> Add <code>| limit 500</code> or a <code>comp</code> stage.");
     if (/\bjoin\b/.test(body)) T("<b>Join.</b> Name the right side with <code>as</code> and reference its fields with that prefix.");
+  } else if (p==="hr"){
+    T("<b>Index.</b> Pick <b>" + esc(state.hrIdx) + "</b> in Harrier's index list (Sysmon &amp; Windows events), or press <b>Open in Harrier</b>, which sets it for you.");
+    (state.hrNotes || []).forEach(function(n){ var s = n.replace(/^\/\/\s*/,""); if (/Skipped|skipped|not on this event|not available|too complex/.test(s)) W("<b>Skipped input.</b> " + esc(s)); else T("<b>Note.</b> " + esc(s)); });
+    if (/\|/.test(body)) W("<b>No pipes.</b> This is Kibana KQL, a filter only. Join conditions with <code>and</code>, <code>or</code>, <code>not</code>.");
+    if (/[=~]=|\bwhere\b|\bproject\b/.test(body)) W("<b>Wrong KQL.</b> Harrier speaks Kibana KQL, not Microsoft Kusto: write <code>field: value</code>.");
+    if (!/@timestamp/.test(body)) T("<b>Time.</b> No time filter: the time picker in Harrier applies. Or start with <code>@timestamp &gt;= now-24h</code>.");
+    if (/\*/.test(body)) T("<b>Wildcards.</b> <code>*text*</code> matches anywhere and ignores case. Spaces, colons, brackets, quotes and backslashes inside a value need a backslash before them: <code>*net\\ user*</code>, <code>C\\:\\\\Temp</code>.");
+    if (/".*\*.*"/.test(body)) W("<b>Quotes.</b> Inside quotes <code>*</code> is a plain character, not a wildcard.");
+    T("<b>Fields.</b> Harrier uses ECS names plus raw Sysmon fields under <code>winlog.event_data.*</code>. Other indexes: <code>alerts</code> (kibana.alert.*, threat.technique.id), <code>network</code> (remote.ip, network.direction), <code>processes</code>.");
   } else if (p==="os"){
     (state.osNotes || []).forEach(function(n){ var s = n.replace(/^\/\/\s*/,""); if (/Skipped|skipped|not on this event|not available/.test(s)) W("<b>Skipped input.</b> " + esc(s)); else T("<b>Note.</b> " + esc(s)); });
     if (!/^\s*source\s*=/.test(body)) W("<b>No source.</b> PPL starts with <code>source = winlogbeat-*</code> (your index pattern).");
@@ -1018,7 +1145,7 @@ function flash(t){ var el = $("toast"); el.textContent = t; setTimeout(function(
 
 /* ---------- events ---------- */
 function onEdit(){
-  var t = state.tab; state.edit[t] = $("editor").value; state.dirty[t] = state.edit[t] !== state.gen[t];
+  var t = state.tab; state.edit[t] = $("editor").value; state.dirty[t] = state.edit[t] !== state.gen[t]; if (t==="hr") updateHrLink();
   $("edmeta").textContent = state.dirty[t] ? "Edited by you. Reset restores the generated query." : "Generated. Edit freely; your changes stay until you regenerate.";
   lint(); suggest();
 }
@@ -1419,6 +1546,7 @@ var lkQueries = [];
 function rawQueries(e){
   var ch = e.ch, out = [];
   out.push(["OpenSearch · PPL", "source = " + (($("env-osidx") && $("env-osidx").value.trim()) || "winlogbeat-*") + "\n| where `event.code` = '" + e.i + "' and `winlog.channel` = '" + ch + "'\n| sort - `@timestamp`\n| head 100"]);
+  out.push(["Harrier · Kibana KQL (events index)", "event.code: " + e.i + " and winlog.channel: " + kesc(ch)]);
   if (e.s === "Security") out.push(["Sentinel · KQL", "SecurityEvent\n| where TimeGenerated > ago(24h)\n| where EventID == " + e.i + "\n| take 100"]);
   else out.push(["Sentinel · KQL", "Event\n| where TimeGenerated > ago(24h)\n| where EventLog == \"" + ch + "\" and EventID == " + e.i + "\n| take 100"]);
   if (e.s === "Security" || e.s === "System") out.push(["Cortex · XQL", "dataset = xdr_data\n| filter event_type = ENUM.EVENT_LOG and action_evtlog_event_id = " + e.i + "\n| fields _time, agent_hostname, action_evtlog_event_id, action_evtlog_message\n| limit 100"]);
